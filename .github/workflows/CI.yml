@@ -134,6 +134,59 @@ jobs:
           toolchain: 1.62.0
       - run: cargo +1.62.0 check --lib --locked ${{ matrix.args }}
 
+  verified-model:
+    name: Lean proofs and differential test (${{ matrix.layout }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - layout: default
+            features: ""
+          - layout: reduced-trie
+            features: "--features reduced-trie"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install elan and the pinned Lean toolchain
+        run: |
+          set -euo pipefail
+          curl --retry 5 --retry-all-errors -sSfL \
+            https://raw.githubusercontent.com/leanprover/elan/master/elan-init.sh \
+            | sh -s -- -y --default-toolchain none
+          echo "$HOME/.elan/bin" >> "$GITHUB_PATH"
+          # Fetch the toolchain here, with retries, so that a failed download is not mistaken for
+          # a failed proof in the next step.
+          toolchain="$(cat lean/lean-toolchain)"
+          for attempt in 1 2 3; do
+            if "$HOME/.elan/bin/elan" toolchain install "$toolchain"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then
+              echo "::error::could not install the Lean toolchain $toolchain"
+              exit 1
+            fi
+            sleep 15
+          done
+      - name: Check the proofs, audit the axioms, build the model
+        working-directory: lean
+        run: |
+          set -o pipefail
+          if ! lake build 2>&1 | tee "$RUNNER_TEMP/lake.log"; then
+            grep -E "error|✖" "$RUNNER_TEMP/lake.log" | tail -n 8 | while IFS= read -r line; do
+              echo "::error title=lake build::$line"
+            done
+            exit 1
+          fi
+      - uses: dtolnay/rust-toolchain@stable
+      - name: Differential test of the Rust trie against the Lean model
+        run: cargo test --release --locked --test lean_differential ${{ matrix.features }} -- --nocapture
+        env:
+          CEDARWOOD_REQUIRE_LEAN_MODEL: "1"
+      - name: Differential test with debug assertions and overflow checks
+        run: cargo test --locked --test lean_differential ${{ matrix.features }}
+        env:
+          CEDARWOOD_REQUIRE_LEAN_MODEL: "1"
+
   # Review these tool pins quarterly and for upstream Miri/cargo-fuzz advisories. Update them
   # together with the Phase 3 commands in the roadmap, after rerunning both trie layouts locally.
   miri:
