@@ -1,0 +1,28 @@
+/-
+# cedarwood: verified model
+
+* `Model`     – executable model of `src/lib.rs`, both layouts (the definitions everything is about)
+* `Serialize` – the v1 binary format, used to compare complete states with Rust
+* `Basic`     – reads after writes, XOR and 256-slot block arithmetic
+* `Cycle`     – cyclic doubly linked lists: remove, insert after the head, insert at the front
+* `Semantics` – what a state means: `child`, `walk`, `termValue`, `contents`
+* `Query`     – exact match and common-prefix search compute `contents`, on every state
+* `Blocks`    – the Open/Closed/Full block lists and `transfer_block`
+* `Alloc`     – the allocator invariant, `pop_e_node`, `push_e_node`, `find_place`
+* `Safety`    – the unchecked indexing of `find` stays in bounds
+* `Mutation`  – overwriting a stored key, erasing an absent key, rejecting invalid input
+* `Init`      – the empty trie satisfies the invariants
+* `Audit`     – axiom audit of the headline theorems
+-/
+import Cedarwood.Model
+import Cedarwood.Serialize
+import Cedarwood.Basic
+import Cedarwood.Cycle
+import Cedarwood.Semantics
+import Cedarwood.Query
+import Cedarwood.Blocks
+import Cedarwood.Alloc
+import Cedarwood.Safety
+import Cedarwood.Mutation
+import Cedarwood.Init
+import Cedarwood.Audit

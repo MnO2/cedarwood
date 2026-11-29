@@ -1,0 +1,10 @@
+name = "cedarwood"
+version = "0.1.0"
+defaultTargets = ["Cedarwood", "cedar-model"]
+
+[[lean_lib]]
+name = "Cedarwood"
+
+[[lean_exe]]
+name = "cedar-model"
+root = "Main"

@@ -1,0 +1,45 @@
+/-
+# Axiom audit
+
+`lake build` fails here if any headline theorem depends on an axiom other than Lean's three
+standard ones (`propext`, `Classical.choice`, `Quot.sound`). In particular none of them can depend
+on `sorry` (`sorryAx`) or on a native-code reflection axiom.
+-/
+import Lean
+import Cedarwood.Init
+import Cedarwood.Mutation
+
+open Lean Elab Command
+
+private def standardAxioms : List Name := [``propext, ``Classical.choice, ``Quot.sound]
+
+/-- Fails unless every listed theorem depends only on the standard axioms. -/
+elab "assert_standard_axioms " ids:ident+ : command => do
+  for id in ids do
+    let name ← liftCoreM <| realizeGlobalConstNoOverloadWithInfo id
+    let axioms ← liftCoreM <| collectAxioms name
+    let bad := axioms.filter fun a => !standardAxioms.contains a
+    unless bad.isEmpty do
+      throwErrorAt id "{name} depends on non-standard axioms: {bad}"
+
+open Cedarwood Cedar
+
+-- Queries, on every state of the default layout.
+assert_standard_axioms exactMatch_eq commonPrefixSearch_eq walk_inj
+
+-- Cyclic doubly linked lists.
+assert_standard_axioms IsCycle.remove IsCycle.insertAfterHead IsCycle.insertFront IsCycle.next_ne
+
+-- The allocator: block lists, taking and returning slots, choosing slots.
+assert_standard_axioms transferBlock_spec unlinkAt_spec popAt_spec popENode_spec pushENode_spec
+  findPlace_spec listHead_free
+
+-- Unchecked indexing in `find`.
+assert_standard_axioms find_safe exactMatch_safe
+
+-- Mutations that do not restructure the trie.
+assert_standard_axioms updateBytes_overwrite eraseBytes_result eraseBytes_absent updateBytes_invalid
+  contents_setBase_terminal
+
+-- The empty trie.
+assert_standard_axioms empty_allocOK empty_safeInv
