@@ -24,6 +24,14 @@ All notable changes to cedarwood are documented here. The project follows semant
   linked the `SAFETY:` and allocator comments to the corresponding Lean theorems.
 - Refreshed the implementation comparison on the release machine.
 
+### Continuous integration
+
+- Load validation iterates inactive blocks with an iterator instead of an index range, satisfying
+  the `needless_range_loop` lint of Rust 1.100's Clippy. Behaviour is unchanged.
+- The published-Markdown example check takes the library and dependency locations from Cargo's
+  JSON report instead of assuming `target/debug/deps`, so it works with the build-directory layout
+  introduced in Cargo 1.100. All Rustdoc matrix entries now run to completion.
+
 ## [0.6.1] - 2026-09-07
 
 ### Fixed

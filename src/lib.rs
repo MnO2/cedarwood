@@ -1319,8 +1319,7 @@ impl Cedar {
             }
         }
         let active_blocks = self.size / 256;
-        for index in active_blocks..self.blocks.len() {
-            let block = &self.blocks[index];
+        for (index, block) in self.blocks.iter().enumerate().skip(active_blocks) {
             if block.prev != 0
                 || block.next != 0
                 || block.num != 256

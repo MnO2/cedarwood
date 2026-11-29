@@ -20,7 +20,7 @@ machines as though they were from one experiment.
 
 The current README table comes from
 [`results/2026-11-29-apple-m4-pro-unreleased.txt`](results/2026-11-29-apple-m4-pro-unreleased.txt),
-a run of the worktree after 0.6.1 whose trie code is unchanged from that release. The earlier
+a run of the worktree after 0.6.1 whose query and mutation code is unchanged from that release. The earlier
 [`0.6.1 release output`](results/2026-09-07-apple-m4-pro-cedarwood-0.6.1.txt),
 [`0.6.0 output`](results/2026-07-11-apple-m4-pro-cedarwood-0.6.0.txt),
 [`0.5 output`](results/2026-07-11-apple-m4-pro.txt), and
@@ -29,7 +29,7 @@ unchanged as historical evidence; do not mix rows from different runs.
 
 | Raw output | Source measured | Machine |
 | --- | --- | --- |
-| `2026-11-29-apple-m4-pro-unreleased.txt` | worktree after 0.6.1 (trie code of 0.6.1) | Apple M4 Pro, macOS 27.0.1, rustc 1.97.0 |
+| `2026-11-29-apple-m4-pro-unreleased.txt` | worktree after 0.6.1 (query and mutation code of 0.6.1) | Apple M4 Pro, macOS 27.0.1, rustc 1.97.0 |
 | `2026-09-07-apple-m4-pro-cedarwood-0.6.1.txt` | 0.6.1 release source | Apple M4 Pro, macOS 26.1, rustc 1.97.0 |
 | `2026-09-05-apple-m4-pro-unreleased.txt` | pre-0.6.1 worktree | Apple M4 Pro |
 | `2026-07-11-apple-m4-pro-cedarwood-0.6.0.txt` | 0.6.0 release source | Apple M4 Pro |

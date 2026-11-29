@@ -85,6 +85,7 @@ jobs:
     name: Rustdoc (${{ matrix.features }})
     runs-on: ubuntu-latest
     strategy:
+      fail-fast: false
       matrix:
         include:
           - features: default
@@ -104,12 +105,22 @@ jobs:
       - name: Test published Markdown examples
         shell: bash
         run: |
-          cargo build --lib --locked ${{ matrix.args }}
+          set -euo pipefail
+          # Take the library and dependency locations from Cargo's own report instead of assuming a
+          # target-directory layout; Cargo 1.100 moved intermediate artifacts out of target/*/deps.
+          cargo build --lib --locked ${{ matrix.args }} --message-format=json > "$RUNNER_TEMP/build.json"
+          rlib="$(jq -r 'select(.reason == "compiler-artifact" and .target.name == "cedarwood")
+            | .filenames[] | select(endswith(".rlib"))' "$RUNNER_TEMP/build.json")"
+          search=()
+          while IFS= read -r dir; do
+            search+=("-Ldependency=$dir")
+          done < <(jq -r 'select(.reason == "compiler-artifact") | .filenames[]
+            | select(endswith(".rlib") or endswith(".rmeta"))' "$RUNNER_TEMP/build.json" | xargs -n1 dirname | sort -u)
           for path in README.md docs/api-reference.md; do
-            rustdoc --test "$path" --edition=2021 --extern cedarwood=target/debug/libcedarwood.rlib -L dependency=target/debug/deps
+            rustdoc --test "$path" --edition=2021 --extern cedarwood="$rlib" "${search[@]}"
           done
           if [[ '${{ matrix.args }}' != *--no-default-features* ]]; then
-            rustdoc --test docs/serialization.md --edition=2021 --extern cedarwood=target/debug/libcedarwood.rlib -L dependency=target/debug/deps
+            rustdoc --test docs/serialization.md --edition=2021 --extern cedarwood="$rlib" "${search[@]}"
           fi
 
   msrv:

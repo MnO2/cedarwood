@@ -183,18 +183,18 @@ regressions. A legacy C++ cedar benchmark is retained in
 These results are comparative, not universal. They are from one run on 2026-11-29 UTC using an
 Apple M4 Pro, macOS 27.0.1, and rustc 1.97.0. Lower is better for construction time and owned heap;
 higher is better for throughput. The cedarwood row measures the current worktree, which differs
-from the 0.6.1 release only in documentation and verification files, so its trie code is that of
-0.6.1. Historical 0.5, 0.6.0, 0.6.1-release, and earlier pre-release worktree runs remain checked
+from the 0.6.1 release in documentation, verification files, and a behaviour-preserving loop
+rewrite in load validation; the query and mutation code is that of 0.6.1. Historical 0.5, 0.6.0, 0.6.1-release, and earlier pre-release worktree runs remain checked
 in separately and are not mixed into this table.
 
 | Implementation | Mutable | Build (ms) | Exact hit (M/s) | Exact miss (M/s) | Prefix scan (MiB/s) | Owned heap (MiB) |
 |---|:---:|---:|---:|---:|---:|---:|
-| cedarwood 0.6.1 | yes | 30.388 | 55.626 | 56.312 | 247.11 | 20.157 |
-| fst 0.4.7 | no | 52.099 | 9.689 | 9.814 | unsupported | 5.000 |
-| daachorse 3.0.2 | no | 156.640 | 42.595 | 19.398 | 352.30 | 19.729 |
-| crawdad 0.4.0 | no | 1139.752 | 89.590 | 103.272 | 336.73 | 8.250 |
-| yada 0.7.0 | no | 308.502 | 63.740 | 47.356 | 372.29 | 5.908 |
-| `std::collections::HashMap` | yes | 7.520 | 63.038 | 100.206 | unsupported | 19.407 |
+| cedarwood 0.6.1 | yes | 30.250 | 57.248 | 58.056 | 267.55 | 20.157 |
+| fst 0.4.7 | no | 52.046 | 10.272 | 10.108 | unsupported | 5.000 |
+| daachorse 3.0.2 | no | 155.833 | 42.289 | 19.427 | 338.42 | 19.729 |
+| crawdad 0.4.0 | no | 1151.446 | 90.775 | 106.409 | 335.35 | 8.250 |
+| yada 0.7.0 | no | 309.253 | 63.113 | 47.676 | 379.56 | 5.908 |
+| `std::collections::HashMap` | yes | 7.317 | 61.451 | 102.797 | unsupported | 19.407 |
 | C++ cedar | yes | not measured | not measured | not measured | not measured | not measured |
 
 The static implementations do not provide cedarwood's incremental update/erase capability.

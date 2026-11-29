@@ -5,12 +5,12 @@ cpu=Apple M4 Pro
 rustc=rustc 1.97.0 (2d8144b78 2026-07-07); binary: rustc; commit-hash: 2d8144b7880597b6e6d3dfd63a9a9efae3f533d3; commit-date: 2026-07-07; host: aarch64-apple-darwin; release: 1.97.0; LLVM version: 22.1.6
 cargo=cargo 1.97.0 (c980f4866 2026-06-30)
 profile=release opt-level=3 lto=thin codegen-units=1 debug=false incremental=false
-cedarwood_revision=a5d45340ad66664648ab4ad0ccea992badea9a24
+cedarwood_revision=ffa718d748881036e5499de61d4054671d46da5b
 cedarwood_worktree=dirty
 cedarwood_version=0.6.1
 cedarwood_layout=default
 cedarwood_manifest_sha256=ae9cf0ed7e25418655cb63f0d6bd2b0201f4a3909d25d38627bed4f06e125e41
-cedarwood_source_sha256=8f13cf38115731f797d5d9ac06546cafe2c7675da628ebb3c8d1f0a9509b8eff
+cedarwood_source_sha256=912b358b3d0629a9479e195d722a4548edc6e69dd1fac465020229d09ce773dc
 harness_source_sha256=b19a338b482908c98b65b3e88544f113eb369e525d68f79a7404c17830a9a6b9
 shared_support_sha256=c9a5e9c301416fd775af9a815a54b7c42e2d3bc0799cba4eadf735b878dbe92b
 comparison_manifest_sha256=0a8a9352ab975de1cc954a7404b5f7c6b26faed3f40d8c0a70352e7818688a04
@@ -29,12 +29,12 @@ memory_method=net live heap bytes requested from System by the constructed data 
 cpp_cedar=not measured (shared-schema C++ adapter is not implemented and cedarpp.h is unavailable)
 
 implementation,mutable,build_ms,exact_hit_mops,exact_miss_mops,prefix_scan_mib_s,owned_heap_mib,exact_method,scan_method,verification
-cedarwood 0.6.1,true,30.388,55.626,56.312,247.11,20.157,native exact lookup,common-prefix search at each UTF-8 character boundary,passed
-fst 0.4.7,false,52.099,9.689,9.814,unsupported,5.000,native exact lookup,unsupported,passed
-daachorse 3.0.2,false,156.640,42.595,19.398,352.30,19.729,anchored full-span Aho-Corasick match,native overlapping Aho-Corasick scan,passed
-crawdad 0.4.0,false,1139.752,89.590,103.272,336.73,8.250,native exact lookup,common-prefix search at each UTF-8 character boundary,passed
-yada 0.7.0,false,308.502,63.740,47.356,372.29,5.908,native exact lookup,common-prefix search at each UTF-8 character boundary,passed
-std HashMap,true,7.520,63.038,100.206,unsupported,19.407,native exact lookup,unsupported,passed
+cedarwood 0.6.1,true,30.250,57.248,58.056,267.55,20.157,native exact lookup,common-prefix search at each UTF-8 character boundary,passed
+fst 0.4.7,false,52.046,10.272,10.108,unsupported,5.000,native exact lookup,unsupported,passed
+daachorse 3.0.2,false,155.833,42.289,19.427,338.42,19.729,anchored full-span Aho-Corasick match,native overlapping Aho-Corasick scan,passed
+crawdad 0.4.0,false,1151.446,90.775,106.409,335.35,8.250,native exact lookup,common-prefix search at each UTF-8 character boundary,passed
+yada 0.7.0,false,309.253,63.113,47.676,379.56,5.908,native exact lookup,common-prefix search at each UTF-8 character boundary,passed
+std HashMap,true,7.317,61.451,102.797,unsupported,19.407,native exact lookup,unsupported,passed
 
 verification_exact_hit_checksum=714667590
 verification_exact_misses=4096
