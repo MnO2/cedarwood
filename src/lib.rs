@@ -299,22 +299,38 @@ pub struct MemoryStats {
     pub load_factor: f64,
 }
 
-/// NInfo stores the information about the trie
+/// Sibling-chain links of one slot, a cedar addition to the classic double array.
+///
+/// The children of a branch node form a singly linked chain of labels: `child` of the parent holds
+/// the first label and `sibling` of each child holds the next one, `0` ending the chain. Label `0`
+/// is the terminal child and, when present, always comes first. The root's chain starts at its own
+/// `sibling` field (`base(0) ^ 0 == 0`), as if the root had a terminal. In ordered tries the labels
+/// are increasing. Free slots have both fields zero.
 #[derive(Debug, Default, Clone, Copy)]
 struct NInfo {
-    sibling: u8, // the index of right sibling, it is 0 if it doesn't have a sibling.
-    child: u8,   // the index of the first child
+    /// Label of the next sibling in the parent's chain, or `0` at the end of the chain.
+    sibling: u8,
+    /// Label of the first child, or `0` when the first child is the terminal (or there is none).
+    child: u8,
 }
 
-/// Node contains the array of `base` and `check` as specified in the paper: "An efficient implementation of trie structures"
-/// https://dl.acm.org/citation.cfm?id=146691
+/// One double-array slot: `base` and `check` of Aoe, "An efficient implementation of trie
+/// structures" (<https://dl.acm.org/citation.cfm?id=146691>).
+///
+/// * Occupied slot: `check >= 0` is the parent; `base_` is the branch base (children live at
+///   `base ^ label`), the stored value of a terminal, or a layout-specific "no children yet"
+///   sentinel. The reduced layout encodes the branch base as `-(base + 1)` (see [`Node::base`]) so
+///   that nonnegative `base_` values can hold leaf values.
+/// * Free slot: `base_ = -prev` and `check = -next` link it into its block's cyclic free list.
+/// * The root (slot 0) has `check = -1` and branch base 0.
 #[derive(Debug, Default, Clone, Copy)]
 struct Node {
-    base_: i32, // if it is a negative value, then it stores the value of previous index that is free.
-    check: i32, // if it is a negative value, then it stores the value of next index that is free.
+    base_: i32,
+    check: i32,
 }
 
 impl Node {
+    /// The logical branch base, decoded from `base_` in the reduced layout.
     #[inline]
     fn base(&self) -> i32 {
         #[cfg(feature = "reduced-trie")]
@@ -324,15 +340,30 @@ impl Node {
     }
 }
 
-/// Block stores the linked-list pointers and the stats info for blocks.
+/// Free-slot bookkeeping for one 256-slot block.
+///
+/// Non-root blocks are kept on exactly one of the Open, Closed and Full lists, each a cyclic doubly
+/// linked list through `prev`/`next` (see [`BlockType`]). Block 0 is never on a list; its `prev`
+/// and `next` serve as the sentinel of the Full list, which is `0 ⇄ 0` when no block is full.
 #[derive(Debug, Clone)]
 struct Block {
-    prev: i32,   // previous block's index, 3 bytes width
-    next: i32,   // next block's index, 3 bytes width
-    num: i16,    // the number of slots that is free, the range is 0-256
-    reject: i16, // a heuristic number to make the search for free space faster, it is the minimum number of iteration in each trie node it has to try before we can conclude that we can reject this block. If the number of kids for the block we are looking for is less than this number then this block is worthy of searching.
-    trial: i32,  // the number of times this block has been probed by `find_places` for the free block.
-    e_head: i32, // the index of the first empty element in this block
+    /// Previous block in this block's list.
+    prev: i32,
+    /// Next block in this block's list.
+    next: i32,
+    /// Free slots in the block, `0..=256`. Block 0 additionally counts the reserved root slot, so
+    /// its actual free count is `num - 1`.
+    num: i16,
+    /// Placement heuristic: `find_places` only searches this block for a sibling set smaller than
+    /// `reject`. A failed search lowers it to the size that failed; freeing a slot relaxes it from
+    /// the global `Cedar::reject` table. It is a speed/space trade-off, not a proof that a
+    /// different set of labels cannot fit.
+    reject: i16,
+    /// Failed `find_places` probes since the block last gained a free slot. At `max_trial` the
+    /// block is demoted from Open to Closed.
+    trial: i32,
+    /// A member of the block's free list (meaningful only while the list is nonempty).
+    e_head: i32,
 }
 
 impl Block {
@@ -340,8 +371,8 @@ impl Block {
         Block {
             prev: 0,
             next: 0,
-            num: 256,    // each of block has 256 free slots at the beginning
-            reject: 257, // initially every block need to be fully iterated through so that we can reject it to be unusable.
+            num: 256,    // every slot of a fresh block is free
+            reject: 257, // larger than any sibling set, so the first search is never skipped
             trial: 0,
             e_head: 0,
         }
@@ -354,29 +385,48 @@ impl Default for Block {
     }
 }
 
-/// Blocks are marked as either of three categories, so that we can quickly decide if we can
-/// allocate it for use or not.
+/// The three block lists. A non-root block's list is determined by its counters:
+/// Full when `num == 0`, Closed when `num == 1` or `trial == max_trial`, Open otherwise.
+/// `find_place` (one slot) takes from Closed, then Open; `find_places` (a sibling set) scans Open.
 enum BlockType {
-    Open,   // The block has spaces more than 1.
-    Closed, // The block is only left with one free slot
-    Full,   // The block's slots are fully used.
+    /// More than one free slot and `trial < max_trial`.
+    Open,
+    /// Exactly one free slot, or `max_trial` failed probes.
+    Closed,
+    /// No free slot.
+    Full,
 }
 
 /// `Cedar` holds all of the information about double array trie.
+///
+/// The invariants that every operation preserves, and that loading validates, are described in
+/// `docs/internals.md`; `docs/verification.md` lists which of them are machine-checked in Lean.
 #[derive(Clone)]
 pub struct Cedar {
-    array: Vec<Node>, // storing the `base` and `check` info from the original paper.
+    /// The `base`/`check` double array, `capacity` slots, of which the first `size` are active.
+    array: Vec<Node>,
+    /// Sibling-chain links, parallel to `array`.
     n_infos: Vec<NInfo>,
+    /// One entry per 256-slot block of `array`.
     blocks: Vec<Block>,
+    /// Global placement heuristic indexed by a block's free count (`0..=256`).
     reject: Vec<i16>,
-    blocks_head_full: i32,   // the index of the first 'Full' block, 0 means no 'Full' block
-    blocks_head_closed: i32, // the index of the first 'Closed' block, 0 means no ' Closed' block
-    blocks_head_open: i32,   // the index of the first 'Open' block, 0 means no 'Open' block
+    /// First block of the Full list, `0` when it is empty (block 0 is the list's sentinel).
+    blocks_head_full: i32,
+    /// First block of the Closed list, `0` when it is empty.
+    blocks_head_closed: i32,
+    /// First block of the Open list, `0` when it is empty.
+    blocks_head_open: i32,
+    /// Allocated slots: `array.len()`, a power of two and a multiple of 256.
     capacity: usize,
+    /// Active slots: a multiple of 256, at most `capacity`. Slots beyond it are zero-initialized.
     size: usize,
+    /// Stored key/value pairs.
     entries: usize,
+    /// Whether sibling chains are kept in increasing label order.
     ordered: bool,
-    max_trial: i32, // the parameter for cedar, it could be tuned for more, but the default is 1.
+    /// Failed `find_places` probes before an Open block is demoted to Closed. The default is 1.
+    max_trial: i32,
 }
 
 // Persistence decoding must pass through this private state before a queryable Cedar can escape.
@@ -1825,7 +1875,9 @@ impl Cedar {
     // invariants: `from` starts at the root or the previously ownership-checked child; an occupied
     // branch's base points into a complete 256-slot block, so XOR with a byte remains allocated.
     // In reduced layout, a nonnegative base is a terminal value and traversal stops before using it
-    // as an index. Debug builds retain bounds assertions in the helpers.
+    // as an index. Debug builds retain bounds assertions in the helpers. For the default layout this
+    // argument is machine-checked: `find_safe` in `lean/Cedarwood/Safety.lean` proves every access
+    // in bounds for every byte key without 0x00, given the base invariant that loading validates.
     #[inline]
     fn find(&self, key: &[u8], from: &mut usize) -> Option<i32> {
         let mut pos = 0;
@@ -2152,8 +2204,8 @@ impl Cedar {
         }
     }
 
-    // pop a block at idx from the linked-list of type `from`, specially handled if it is the last
-    // one in the linked-list.
+    // Unlink block `idx` from the cyclic list `from`. When it is the list's only member the head is
+    // simply cleared. The Full list contains block 0 as a sentinel, so it never becomes "last".
     fn pop_block(&mut self, idx: i32, from: BlockType, last: bool) {
         let head: &mut i32 = match from {
             BlockType::Open => &mut self.blocks_head_open,
@@ -2239,8 +2291,10 @@ impl Cedar {
         ((self.size >> 8) - 1) as i32
     }
 
-    // transfer the block at idx from the linked-list of `from` to the linked-list of `to`,
-    // specially handle the case where the destination linked-list is empty.
+    // Move block `idx` from list `from` to list `to`. `to_block_empty` is evaluated by the caller
+    // before the move. A full block pushed onto an empty Full list is linked to block 0, the Full
+    // list's sentinel, rather than to itself. `transferBlock_spec` in `lean/Cedarwood/Blocks.lean`
+    // proves that this keeps all three lists well formed.
     fn transfer_block(&mut self, idx: i32, from: BlockType, to: BlockType, to_block_empty: bool) {
         let is_last = idx == self.blocks[idx as usize].next; //it's the last one if the next points to itself
         let is_empty = to_block_empty && (self.blocks[idx as usize].num != 0);
@@ -2249,7 +2303,10 @@ impl Cedar {
         self.push_block(idx, to, is_empty);
     }
 
-    /// Mark an edge `e` as used in a trie node.
+    /// Claim slot `base ^ label` (or a `find_place` slot when `base < 0`) as a child of `from`:
+    /// unlink it from its block's free list, move the block to Closed or Full when it runs low, and
+    /// initialize the slot. For a parent without a base yet, also set the parent's base.
+    /// `popENode_spec` in `lean/Cedarwood/Alloc.lean` proves it preserves the allocator invariant.
     fn pop_e_node(&mut self, base: i32, label: u8, from: i32) -> i32 {
         let e: i32 = if base < 0 {
             self.find_place()
@@ -2306,7 +2363,10 @@ impl Cedar {
         e
     }
 
-    /// Mark an edge `e` as free in a trie node.
+    /// Return the occupied slot `e` to its block's free list, move the block back to Closed or Open,
+    /// and clear its sibling links. A block without an actual free slot (including a full block 0)
+    /// starts a fresh singleton list instead of following its stale `e_head`.
+    /// `pushENode_spec` in `lean/Cedarwood/Alloc.lean` proves it preserves the allocator invariant.
     fn push_e_node(&mut self, e: i32) {
         let idx = e >> 8;
         self.blocks[idx as usize].num += 1;
@@ -2453,7 +2513,8 @@ impl Cedar {
         child
     }
 
-    // For the case where only one free slot is needed
+    // A single free slot: the head slot of the Closed list, else of the Open list, else of a new
+    // block. Block 0 is never on a list, so the slot is never a root-block slot (`findPlace_spec`).
     fn find_place(&mut self) -> i32 {
         if self.blocks_head_closed != 0 {
             return self.blocks[self.blocks_head_closed as usize].e_head;

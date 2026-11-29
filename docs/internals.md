@@ -245,3 +245,12 @@ lengths, parent links, sibling chains, reachability, free lists, block lists, an
 Checked indexing remains in `PrefixIter::next` because the measured unchecked candidate did not
 produce a statistically significant scan improvement. Stateful reference-model tests, Miri, and
 bounded fuzzing cover both layouts.
+
+## What is machine-checked
+
+The invariants in this document are formalized in `lean/`: the per-block free lists and their
+counts (`FreeOK`), the Open/Closed/Full lists with block 0 as the Full sentinel (`ListsOK`), and
+the reachable-base condition that the lookup's unchecked indexing needs (`SafeInv`). Lean proves
+that `pop_e_node`, `push_e_node`, `transfer_block` and `find_place` preserve the allocator
+invariant and that `find` stays in bounds; `docs/verification.md` lists exactly what is proved and
+what is only tested.

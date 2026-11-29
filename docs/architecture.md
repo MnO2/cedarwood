@@ -141,6 +141,14 @@ ownership, sibling chains, sentinels, reachability, values, and entry count are 
 the trie is returned. This establishes the invariants relied on by unchecked query indexing. See
 [Binary Serialization Format](serialization.md) for the stable format and compatibility policy.
 
+### Verification boundary
+
+A Lean 4 model in `lean/` mirrors `src/lib.rs` function by function. Its proofs cover the query
+semantics, the allocator invariant (exactly the free-list and block-list checks the loader
+performs) and the bounds of the lookup's unchecked indexing; a differential test compares the
+complete serialized state of the Rust trie and the model after every operation. See
+[Verification](verification.md).
+
 ### Portability boundary
 
 The crate is `no_std` when its default features are disabled. Core trie storage and traversal use

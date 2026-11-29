@@ -76,3 +76,13 @@ For the separate, exact-pinned comparison against other Rust implementations, se
 [`comparison/README.md`](comparison/README.md). The comparison harness verifies equivalent results
 before timing and keeps all comparator dependencies outside cedarwood's published crate. Its
 checked-in raw output and README table are mechanically cross-checked in CI.
+
+## Recorded evidence
+
+| File | What it records |
+| --- | --- |
+| [`results/2026-07-10-phase5-apple-m4-pro.md`](results/2026-07-10-phase5-apple-m4-pro.md) | Default vs. reduced-trie layout, and checked vs. unchecked `PrefixIter` (Criterion, same machine). |
+| [`results/2026-09-05-update-entries-apple-m4-pro.md`](results/2026-09-05-update-entries-apple-m4-pro.md) | Before/after of the single-traversal update and the reused entry-iteration key buffer. |
+| [`results/2026-09-05-persistence-io.md`](results/2026-09-05-persistence-io.md) | Buffered path helpers vs. raw `File` stream I/O. |
+| [`comparison/results/`](comparison/results/) | Raw output of every cross-implementation comparison run; the [comparison README](comparison/README.md) says which one the root README table comes from. |
+

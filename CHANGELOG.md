@@ -2,6 +2,28 @@
 
 All notable changes to cedarwood are documented here. The project follows semantic versioning.
 
+## [Unreleased]
+
+### Verification
+
+- Added a Lean 4 model of the trie (`lean/`), one definition per function of `src/lib.rs` for both
+  layouts, with machine-checked proofs (core Lean, no `sorry`, axiom audit in every build):
+  exact-match and common-prefix search compute the stored map on every state; `pop_e_node`,
+  `push_e_node`, `transfer_block` and `find_place` preserve the complete allocator invariant,
+  including the full-root-block case fixed in 0.6.1; the unchecked indexing of key lookups is in
+  bounds; overwriting a stored key, erasing an absent key and rejecting invalid input behave as
+  specified; and a fresh trie satisfies the invariants. See `docs/verification.md`.
+- Added a differential test (`tests/lean_differential.rs`) that replays 215 traces (about 196,000
+  operations per layout, tries up to 65,536 slots) through the Rust trie and the Lean model and
+  requires byte-identical serialized states after every operation. CI runs it in both layouts, and
+  `scripts/verify.sh` reruns everything locally.
+
+### Documentation
+
+- Documented the internal `Node`, `NInfo`, `Block`, `BlockType` and `Cedar` fields precisely, and
+  linked the `SAFETY:` and allocator comments to the corresponding Lean theorems.
+- Refreshed the implementation comparison on the release machine.
+
 ## [0.6.1] - 2026-09-07
 
 ### Fixed
@@ -88,5 +110,6 @@ safe persistence, and replaces synthetic performance claims with reproducible me
 6. Enable the default `std` feature when using persistence. Embedded users can disable default
    features and provide an allocator.
 
+[Unreleased]: https://github.com/MnO2/cedarwood/compare/v0.6.1...HEAD
 [0.6.1]: https://github.com/MnO2/cedarwood/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/MnO2/cedarwood/compare/0.5.0...v0.6.0

@@ -14,21 +14,26 @@ cargo test --no-default-features --features reduced-trie --lib
 cargo clippy --all-targets --all-features -- -D warnings
 cargo bench                              # run criterion benchmarks
 cargo doc --open                         # generate and view rustdoc
+(cd lean && lake build)                  # check the Lean proofs and axiom audit, build cedar-model
+CEDARWOOD_REQUIRE_LEAN_MODEL=1 cargo test --release --test lean_differential  # Rust vs. Lean model
+./scripts/verify.sh                      # everything above that verifies, both layouts
 ```
 
 ## Project Structure
 
 ```
 src/lib.rs          -- library: data structures, Cedar impl, unit tests
-tests/              -- public API and stateful regression tests
+tests/              -- public API, stateful regression, and Lean differential tests
 test-support/       -- shared reference model for property tests and fuzzing
 fuzz/               -- cargo-fuzz targets
+lean/               -- Lean 4 model of src/lib.rs, proofs, axiom audit, cedar-model executable
+scripts/verify.sh   -- runs the Lean build and the differential test in both layouts
 benches/
   cedarwood_benchmark.rs   -- criterion micro-benchmarks
   macro-benchmark/dict.txt -- shared real-dictionary benchmark corpus
   comparison/              -- standalone cross-library comparison harness
   cpp/                     -- C++ cedar benchmark for comparison
-docs/                      -- architecture and design documentation
+docs/                      -- architecture, internals, serialization, verification, roadmap
 ```
 
 ## Code Conventions
@@ -50,6 +55,13 @@ docs/                      -- architecture and design documentation
   it, and test all four `std`/`reduced-trie` combinations before raising the declaration.
 - Criterion regressions use same-machine saved baselines from `benches/README.md`; comparison table
   rows must pass the harness's mechanical README verifier.
+- `lean/Cedarwood/Model.lean` mirrors `src/lib.rs` function by function (same reads and writes in the
+  same order, both layouts). Any behavioural change to the trie must be made in both, and
+  `scripts/verify.sh` must pass; the differential test compares complete serialized states after
+  every operation. `lean/` builds with zero warnings and no `sorry`; `Cedarwood/Audit.lean` fails the
+  build if a headline theorem uses a non-standard axiom. Core Lean only, no Mathlib.
+- Changing `src/lib.rs` or `Cargo.toml` (even comments) invalidates the comparison provenance; rerun
+  the harness and check in a new results file before pushing (see `benches/comparison/README.md`).
 
 ## Key Implementation Notes
 

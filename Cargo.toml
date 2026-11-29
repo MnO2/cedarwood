@@ -10,7 +10,7 @@ keywords = ["trie", "cedar", "string", "search", "text"]
 categories = ["data-structures", "text-processing"]
 edition = "2021"
 rust-version = "1.62.0"
-exclude = ["/benches/**", "/fuzz/**", "/test-support/**", "/tests/**"]
+exclude = ["/benches/**", "/fuzz/**", "/lean/**", "/scripts/**", "/test-support/**", "/tests/**"]
 
 [features]
 default = ["std"]
