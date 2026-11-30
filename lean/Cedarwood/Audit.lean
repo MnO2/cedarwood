@@ -8,7 +8,7 @@ on `sorry` (`sorryAx`) or on a native-code reflection axiom.
 import Lean
 import Cedarwood.Init
 import Cedarwood.Mutation
-import Cedarwood.Reloc
+import Cedarwood.Conflict
 
 open Lean Elab Command
 
@@ -64,4 +64,7 @@ assert_standard_axioms IsCycle.rotate findPlacesLoop_spec findPlaces_trie
 
 -- Relocating a sibling set.
 assert_standard_axioms setChildren_spec moveGrandchildren_spec allocOK_setCheck TrieCore.iso
-  Inv.init relocStep_new relocStep_moved relocLoop_spec
+  Inv.init relocStep_new relocStep_moved relocLoop_spec kid_iso relocate_edge
+
+-- Inserting a new key whose slot is taken: `resolve`.
+assert_standard_axioms findSlots_trie follow_conflict_edge updateBytes_insert

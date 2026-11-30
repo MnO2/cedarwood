@@ -21,6 +21,7 @@
 * `FindPlaces` – `find_places`: the scan of the Open list for a sibling set
 * `Resolve`   – relocating a sibling set: `set_child`, the grandchild loop, renaming slots
 * `Reloc`     – `resolve`'s relocation loop, one label at a time
+* `Conflict`  – `follow` when the slot is taken: `resolve`, and inserting any new key
 * `Audit`     – axiom audit of the headline theorems
 -/
 import Cedarwood.Model
@@ -43,4 +44,5 @@ import Cedarwood.Update
 import Cedarwood.FindPlaces
 import Cedarwood.Resolve
 import Cedarwood.Reloc
+import Cedarwood.Conflict
 import Cedarwood.Audit

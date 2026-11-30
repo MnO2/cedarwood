@@ -62,37 +62,78 @@ theorem collectWhile_seg {s : Cedar} {b : Nat} (pred : Nat → Bool) :
           simp
 
 /-- **`set_child`** lists the chain `c0 :: rest` of a node, with `label` inserted somewhere when
-`not_terminal` (and nowhere otherwise). -/
+`not_terminal` (and nowhere otherwise). When `label` is new, only the first listed label can be
+`0`, so the list can be linked as a chain again. -/
 theorem setChildren_spec {s : Cedar} {b c0 : Nat} {rest : List Nat} (ht : s.Tail b c0 rest)
     (hlen : rest.length ≤ 256) (label : Nat) (nt : Bool) :
     ∃ A B, s.setChildren (b : Int) c0 label nt = A ++ (if nt then [label] else []) ++ B ∧
-      A ++ B = c0 :: rest := by
+      A ++ B = c0 :: rest ∧
+      ((nt = true → label ∉ c0 :: rest) → ∀ x ∈ (A ++ (if nt then [label] else []) ++ B).tail, x ≠ 0) := by
+  have hrest0 := ht.ne_zero
   -- the nonzero part of the chain
-  obtain ⟨pre0, y0, R, hpre, hseg, hR⟩ : ∃ pre0 y0 R,
+  obtain ⟨pre0, y0, R, hpre, hseg, hR, hR0, hpre0⟩ : ∃ pre0 y0 R,
       (if c0 == 0 then ([0], (s.info (ixor (b : Int) 0).toNat).sibling) else ([], c0)) = (pre0, y0) ∧
-      s.Seg b y0 R ∧ pre0 ++ R = c0 :: rest := by
+      s.Seg b y0 R ∧ pre0 ++ R = c0 :: rest ∧ (∀ x ∈ R, x ≠ 0) ∧ (pre0 = [] ∨ (pre0 = [0] ∧ c0 = 0)) := by
     by_cases hc : c0 = 0
     · subst hc
-      refine ⟨[0], (s.info (b ^^^ 0)).sibling, rest, by simp, ht.seg, rfl⟩
-    · refine ⟨[], c0, c0 :: rest, by simp [hc], Or.inr ⟨rest, rfl, hc, ht⟩, rfl⟩
+      exact ⟨[0], (s.info (b ^^^ 0)).sibling, rest, by simp, ht.seg, rfl, hrest0, Or.inr ⟨rfl, rfl⟩⟩
+    · refine ⟨[], c0, c0 :: rest, by simp [hc], Or.inr ⟨rest, rfl, hc, ht⟩, rfl, fun x hx => ?_, Or.inl rfl⟩
+      rcases List.mem_cons.1 hx with rfl | hx
+      · exact hc
+      · exact hrest0 x hx
   have hRlen : R.length ≤ 257 := by
     have := congrArg List.length hR; simp at this; omega
-  obtain ⟨pre1, y1, R', hpre1, hseg1, hR'⟩ : ∃ pre1 y1 R',
+  obtain ⟨pre1, y1, R', hpre1, hseg1, hR', hpre1'⟩ : ∃ pre1 y1 R',
       (if s.ordered then s.collectWhile (b : Int) (· ≤ label) 257 y0 else ([], y0)) = (pre1, y1) ∧
-      s.Seg b y1 R' ∧ pre1 ++ R' = R := by
+      s.Seg b y1 R' ∧ pre1 ++ R' = R ∧ (pre1 = [] ∨ pre1 = R.takeWhile (· ≤ label)) := by
     by_cases ho : s.ordered = true
     · have := collectWhile_seg (s := s) (b := b) (· ≤ label) R 257 y0 hseg hRlen
-      refine ⟨_, _, _, by rw [ite_eq_left ho], this.2, ?_⟩
+      refine ⟨_, _, _, by rw [ite_eq_left ho], this.2, ?_, Or.inr this.1⟩
       rw [this.1]; exact List.takeWhile_append_dropWhile
-    · exact ⟨[], y0, R, by rw [ite_eq_right ho], hseg, rfl⟩
+    · exact ⟨[], y0, R, by rw [ite_eq_right ho], hseg, rfl, Or.inl rfl⟩
   have hpost := collectWhile_seg (s := s) (b := b) (fun _ => true) R' 257 y1 hseg1
     (by have := congrArg List.length hR'; simp at this; omega)
-  refine ⟨pre0 ++ pre1, R', ?_, by rw [List.append_assoc, hR', hR]⟩
-  have htw : ∀ (X : List Nat), X.takeWhile (fun _ => true) = X := by
-    intro X; induction X with
-    | nil => rfl
-    | cons a X ih => simp [List.takeWhile, ih]
-  simp only [setChildren, hpre, hpre1, hpost.1, htw]
+  refine ⟨pre0 ++ pre1, R', ?_, by rw [List.append_assoc, hR', hR], fun hlab x hx => ?_⟩
+  · have htw : ∀ (X : List Nat), X.takeWhile (fun _ => true) = X := by
+      intro X; induction X with
+      | nil => rfl
+      | cons a X ih => simp [List.takeWhile, ih]
+    simp only [setChildren, hpre, hpre1, hpost.1, htw]
+  · -- only the first label can be `0`
+    have hR1 : ∀ y ∈ pre1, y ≠ 0 := fun y hy => hR0 y (by rw [← hR']; exact List.mem_append_left _ hy)
+    have hR2 : ∀ y ∈ R', y ≠ 0 := fun y hy => hR0 y (by rw [← hR']; exact List.mem_append_right _ hy)
+    rcases hpre0 with rfl | ⟨rfl, rfl⟩
+    · by_cases hl : nt = true ∧ label = 0
+      · -- the new label `0` comes first
+        obtain ⟨hnt, hl0⟩ := hl
+        have hp1 : pre1 = [] := by
+          rcases hpre1' with h1 | h1
+          · exact h1
+          · rw [h1]
+            cases R with
+            | nil => rfl
+            | cons a R =>
+              have ha := hR0 a (by simp)
+              rw [List.takeWhile_cons_of_neg (by simp [hl0]; omega)]
+        subst hp1; subst hnt
+        simp at hx
+        exact hR2 x hx
+      · have hx' := List.mem_of_mem_tail hx
+        simp only [List.nil_append, List.mem_append] at hx'
+        rcases hx' with (h1 | h1) | h1
+        · exact hR1 x h1
+        · cases nt
+          · simp at h1
+          · simp at h1; subst h1; exact fun h0 => hl ⟨rfl, h0⟩
+        · exact hR2 x h1
+    · -- the chain's own `0` comes first, and the new label is not `0`
+      simp only [List.cons_append, List.nil_append, List.tail_cons, List.mem_append] at hx
+      rcases hx with (h1 | h1) | h1
+      · exact hR1 x h1
+      · cases nt
+        · simp at h1
+        · simp at h1; subst h1; exact fun h0 => hlab rfl (by rw [h0]; simp)
+      · exact hR2 x h1
 
 /-! ## Writes to occupied slots -/
 
