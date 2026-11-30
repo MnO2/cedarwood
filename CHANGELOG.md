@@ -12,9 +12,10 @@ All notable changes to cedarwood are documented here. The project follows semant
   `erase_bytes` are map insertion and deletion that preserve the complete allocator invariant and
   the trie invariant (every sibling chain lists exactly its node's children), including
   `find_places`, `add_block`, `resolve`'s relocation of a sibling set and the full-root-block case
-  fixed in 0.6.1; every trie built from `new()` by these mutations is well-formed, and on it the
-  unchecked indexing of key lookups is in bounds; invalid input is rejected without change. See
-  `docs/verification.md`.
+  fixed in 0.6.1; every trie built from `new()` by these mutations is well-formed; on every
+  well-formed trie entry iteration and predictive search report exactly the stored map, and the
+  unchecked indexing of key lookups and of predictive search is in bounds; invalid input is
+  rejected without change. See `docs/verification.md`.
 - Added a differential test (`tests/lean_differential.rs`) that replays 215 traces (about 196,000
   operations per layout, tries up to 65,536 slots) through the Rust trie and the Lean model and
   requires byte-identical serialized states after every operation. CI runs it in both layouts, and

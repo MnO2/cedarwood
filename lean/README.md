@@ -36,6 +36,9 @@ A clean build takes about twenty seconds once the toolchain is installed.
 | `Cedarwood/Resolve.lean` | `resolve`'s building blocks: `setChildren_spec`, `moveGrandchildren_spec`, renaming slots (`TrieCore.iso`). |
 | `Cedarwood/Reloc.lean` | `resolve`'s relocation loop: the invariant `Inv`, `relocStep_new`, `relocStep_moved`, `relocLoop_spec`. |
 | `Cedarwood/Conflict.lean` | `follow` when the slot is taken (`relocate_edge`, `follow_conflict_edge`), `updateBytes_insert`, and the map interface: `updateBytes_spec`, `eraseBytes_spec`, `Reachable.invariants`. |
+| `Cedarwood/Predict.lean` | `commonPrefixPredict_safe`: every unchecked read of `begin` and `next` is in bounds and every loop stops within its fuel (`BeginSafe`, `NextSafe`, `PredictLoopSafe`). |
+| `Cedarwood/Entries.lean` | `entryList_spec`: entry iteration reports exactly the stored map, each key once. |
+| `Cedarwood/PredictSearch.lean` | `commonPrefixPredict_spec`: predictive search reports exactly the stored extensions of the query, each once (`predict_sub`). |
 | `Cedarwood/Audit.lean` | Build-time check that every headline theorem uses only `propext`, `Classical.choice` and `Quot.sound`. |
 | `Main.lean` | `cedar-model`: replays an operation trace through the model and prints results and state digests. |
 

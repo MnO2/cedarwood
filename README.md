@@ -152,15 +152,16 @@ every build:
   cyclic free list per block with exact counts, and the Open/Closed/Full block lists, including the
   full-root-block case fixed in 0.6.1);
 - hence every trie built from `Cedar::new()` by updates and erases is well-formed, and on every
-  such trie each unchecked array access of the key lookup is in bounds;
+  such trie entry iteration and predictive search report exactly the stored map (each key once)
+  and every unchecked array access of the key lookup and of predictive search is in bounds;
 - erase reports exactly whether a key was stored, and invalid input changes nothing.
 
 The Rust implementation is tied to the model by a
 [differential test](tests/lean_differential.rs): 215 traces and about 196,000 operations per layout,
 including tries of 65,536 slots. After every mutation the digests of the two complete serialized
-states must agree, and every query must return the same result. Predictive search, entry iteration,
-direct sorted construction, loading and the `reduced-trie` layout are covered by this test, the
-stateful property tests and fuzzing, but are not yet proved. See
+states must agree, and every query must return the same result. Direct sorted construction,
+loading and the `reduced-trie` layout are covered by this test, the stateful property tests and
+fuzzing, but are not yet proved. See
 [docs/verification.md](docs/verification.md) for the exact statements and their limits.
 
 ```bash

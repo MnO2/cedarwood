@@ -146,9 +146,10 @@ the trie is returned. This establishes the invariants relied on by unchecked que
 A Lean 4 model in `lean/` mirrors `src/lib.rs` function by function. Its proofs cover the query
 semantics, the allocator invariant (exactly the free-list and block-list checks the loader
 performs), the sibling-chain invariant, insertion (including relocation) and deletion as map
-operations that preserve both invariants, and the bounds of the lookup's unchecked indexing on
-every trie the mutation API builds; a differential test compares the complete serialized state of
-the Rust trie and the model after every operation. See [Verification](verification.md).
+operations that preserve both invariants, the exactness of entry iteration and predictive search,
+and the bounds of the unchecked indexing of lookups and predictive search on every trie the
+mutation API builds; a differential test compares the complete serialized state of the Rust trie
+and the model after every operation. See [Verification](verification.md).
 
 ### Portability boundary
 

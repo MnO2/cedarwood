@@ -14,9 +14,10 @@ are connected. The short version:
   node's children), and the mutations: `update_bytes` and `erase_bytes` are map insertion and
   deletion that preserve both invariants — including `find_places`, `add_block` and `resolve`'s
   relocation of a sibling set — so every state the mutation API can produce from `Cedar::new()` is
-  well-formed, and on all of them the `unsafe` indexing of lookups is in bounds.
-* Predictive search, entry iteration, direct sorted construction, loading and the `reduced-trie`
-  layout are **tested, not proved**. Section 5 lists every such gap.
+  well-formed. On every well-formed state, entry iteration and predictive search report exactly
+  the stored map, and the `unsafe` indexing of lookups and of predictive search is in bounds.
+* Direct sorted construction, loading and the `reduced-trie` layout are **tested, not proved**.
+  Section 5 lists every such gap.
 
 This is the approach known as verification-guided development, used for example by AWS Cedar: a
 proved model plus differential testing of the production implementation against it.
@@ -72,15 +73,16 @@ These conventions are sound for the following reasons.
   overflows. The model's unbounded `Int` arithmetic therefore agrees with Rust's, and the
   differential test confirms it on every step.
 * **Indexing.** Rust would panic (checked indexing) or have undefined behaviour (`get_unchecked`)
-  where the model reads a default value. `find_safe` (section 3.4) proves that this cannot happen
-  in the unchecked lookups on states satisfying the lookup invariant, which every state reachable
-  through the mutation API satisfies (`Reachable.invariants`, section 3.7), and the differential
-  test observes no divergence elsewhere.
+  where the model reads a default value. `find_safe` (section 3.4) and `commonPrefixPredict_safe`
+  (section 3.8) prove that this cannot happen in the unchecked lookups and in predictive search on
+  well-formed states, which include every state reachable through the mutation API
+  (`Reachable.invariants`, section 3.7), and the differential test observes no divergence
+  elsewhere.
 * **Fuel.** Each loop over a sibling chain gets fuel 257 (a chain has at most 256 labels), each walk
   along parent links gets `size + 1`, each walk over the block lists gets `blocks.size + 1`. On a
-  well-formed state the fuel is never exhausted. For the mutations this is part of what is proved
-  (the theorems are about the fuel-bounded definitions); for the iterators a model that ran out of
-  fuel would produce a different result and fail the differential test.
+  well-formed state the fuel is never exhausted. For the mutations and the iterators this is part
+  of what is proved: the theorems are about the fuel-bounded definitions, and the predicates of
+  section 3.8 require every loop of predictive search to stop within its fuel.
 
 ### The abstract view
 
@@ -256,6 +258,41 @@ renaming `rσ` (each moved child's old slot `base' ^ l` to its new slot `base ^ 
 freed and the node info of every renamed slot copied back — so that `TrieCore.iso` and
 `TrieCore.add` apply in sequence.
 
+### 3.8 Iteration and predictive search
+
+On every well-formed state:
+
+```lean
+/-- `entries()` reports exactly the stored map, each key once. -/
+theorem entryList_spec (h : s.TrieOK) (ha : s.AllocOK) :
+    (∀ k v, (k, v) ∈ s.entryList ↔ s.contents k = some v) ∧ (s.entryList.map Prod.fst).Nodup
+
+/-- `common_prefix_predict(key)` reports, for exactly the stored keys `key ++ R` (each once), the
+value and the length of `R`. -/
+theorem commonPrefixPredict_spec (h : s.TrieOK) (ha : s.AllocOK) (hb : Bytes key) :
+    ∃ L : List (List Nat × Int), (L.map Prod.fst).Nodup ∧
+      (∀ R v, (R, v) ∈ L ↔ s.contents (key ++ R) = some v) ∧
+      s.commonPrefixPredict key = L.map fun e => (e.2, e.1.length)
+
+/-- Every unchecked read of `begin`, and of every `next` call the predictive iterator makes, is in
+bounds; `p -= 1` does not underflow; every loop stops within its fuel. -/
+theorem commonPrefixPredict_safe (h : s.TrieOK) (ha : s.AllocOK) (hk : 0 ∉ key) (hb : Bytes key) :
+    s.FindSafe key 0 ∧ ∀ root, s.walk 0 key = some root →
+      s.BeginSafe root ∧ ∀ fuel, s.PredictLoopSafe root fuel (s.begin root 0)
+```
+
+`BeginSafe`, `NextSafe` and `PredictLoopSafe` mirror the `get_unchecked` calls of `Cedar::begin`
+and `Cedar::next` the way `FindSafe` mirrors those of `Cedar::find`: they are the formal content of
+the `SAFETY:` comments on those functions.
+
+| Theorem | Statement |
+| --- | --- |
+| `childLabels_spec`, `valueAtNode_eq` | `child_labels` lists exactly the nonzero child labels of a branch, each once; `value_at_node` reads the value that `contents` reads. |
+| `entriesLoop_spec` | The loop of `entries`: the keys of the stack's elements are pairwise incomparable and their parent lengths do not increase towards the bottom, so popping an element never changes the others' keys; the number of nodes still to visit drops by one per iteration, so the fuel `size + 1` is never exhausted. |
+| `beginLoop_spec`, `begin_spec` | `begin`'s descent along first children: every read is in bounds, and the loop stops within its fuel at a branch holding a value. |
+| `nextUp_spec`, `next_spec` | `next`'s climb along parent links: every read is in bounds, `p` stays positive while climbing, and the climb stops within its fuel; `next` returns the end or another value below the query's node. |
+| `predict_sub` | Iterating `next` from `begin v` reports exactly the values below `v`, and the call after the last of them is the climb out of `v` — by induction on the height of `v`, one sibling-chain step at a time. `nextUp_fuel` and `beginLoop_fuel` show the model's fuel bounds never decide a result. |
+
 ## 4. Axioms
 
 `lean/Cedarwood/Audit.lean` runs as part of `lake build` and fails the build if any headline theorem
@@ -267,10 +304,10 @@ is no `sorry`, `axiom`, `native_decide` or `bv_decide` anywhere in the developme
 
 * **That the Rust code implements the model.** There is no mechanical translation from Rust to
   Lean. The link is the differential test of section 6: strong evidence, not proof.
-* **Predictive search and entry iteration.** `common_prefix_predict` (`begin`/`next`) and `entries`
-  traverse the sibling chains. Their correctness and the bounds of the unchecked indexing in
-  `begin`/`next` rest on the trie invariant of section 2, which every reachable state satisfies,
-  but these proofs are not done. They are tested.
+* **The order of iteration results.** Section 3.8 proves which results entry iteration and
+  predictive search report, and that each is reported once. Their order (the order of the sibling
+  chains) is not part of the theorems; that Rust reports them in the model's order is checked by
+  the differential test.
 * **Loaded tries.** `load_from_reader` validates the allocator and the trie graph
   (`validate_loaded_state`), but it is not proved that a state the validator accepts satisfies
   `AllocOK` and `TrieOK`. The theorems apply to loaded tries only through that (tested)

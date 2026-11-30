@@ -254,5 +254,6 @@ sibling chains listing exactly each node's children (`TrieOK`), and the reachabl
 that the lookup's unchecked indexing needs (`SafeInv`). Lean proves that `pop_e_node`,
 `push_e_node`, `transfer_block`, `find_place`, `find_places` and `add_block` preserve the allocator
 invariant, that inserting a key (including `resolve`) and erasing one preserve both invariants and
-change exactly that key, and that `find` stays in bounds; `docs/verification.md` lists exactly
-what is proved and what is only tested.
+change exactly that key, that entry iteration and predictive search report exactly the stored map,
+and that `find`, `begin` and `next` stay in bounds; `docs/verification.md` lists exactly what is
+proved and what is only tested.
