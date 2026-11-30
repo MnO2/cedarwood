@@ -8,7 +8,7 @@ on `sorry` (`sorryAx`) or on a native-code reflection axiom.
 import Lean
 import Cedarwood.Init
 import Cedarwood.Mutation
-import Cedarwood.FindPlaces
+import Cedarwood.Resolve
 
 open Lean Elab Command
 
@@ -61,3 +61,6 @@ assert_standard_axioms TrieCore.add addBlock_spec TrieCore.addBlock findPlace_tr
 
 -- `find_places`.
 assert_standard_axioms IsCycle.rotate findPlacesLoop_spec findPlaces_trie
+
+-- Relocating a sibling set.
+assert_standard_axioms setChildren_spec moveGrandchildren_spec allocOK_setCheck TrieCore.iso

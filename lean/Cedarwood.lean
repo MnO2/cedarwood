@@ -19,6 +19,7 @@
 * `AddBlock`  – `add_block`: appending a block of free slots
 * `Update`    – `follow`, `find_place` and inserting a new key
 * `FindPlaces` – `find_places`: the scan of the Open list for a sibling set
+* `Resolve`   – relocating a sibling set: `set_child`, the grandchild loop, renaming slots
 * `Audit`     – axiom audit of the headline theorems
 -/
 import Cedarwood.Model
@@ -39,4 +40,5 @@ import Cedarwood.Insert
 import Cedarwood.AddBlock
 import Cedarwood.Update
 import Cedarwood.FindPlaces
+import Cedarwood.Resolve
 import Cedarwood.Audit
