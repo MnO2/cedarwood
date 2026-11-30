@@ -8,7 +8,7 @@ on `sorry` (`sorryAx`) or on a native-code reflection axiom.
 import Lean
 import Cedarwood.Init
 import Cedarwood.Mutation
-import Cedarwood.Update
+import Cedarwood.FindPlaces
 
 open Lean Elab Command
 
@@ -58,3 +58,6 @@ assert_standard_axioms TrieCore.remove eraseStep_spec eraseLoop_spec eraseBytes_
 -- Inserting a new key.
 assert_standard_axioms TrieCore.add addBlock_spec TrieCore.addBlock findPlace_trie follow_free follow_pending
   updateLoop_pending updateBytes_new_of updateBytes_insert_free
+
+-- `find_places`.
+assert_standard_axioms IsCycle.rotate findPlacesLoop_spec findPlaces_trie
