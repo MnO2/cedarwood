@@ -12,6 +12,9 @@
 * `Safety`    – the unchecked indexing of `find` stays in bounds
 * `Mutation`  – overwriting a stored key, erasing an absent key, rejecting invalid input
 * `Init`      – the empty trie satisfies the invariants
+* `Trie`      – the trie invariant: sibling chains list exactly the children
+* `Chains`    – `pop_sibling` / `push_sibling` on a sibling chain
+* `Erase`     – deleting a stored key
 * `Audit`     – axiom audit of the headline theorems
 -/
 import Cedarwood.Model
@@ -25,4 +28,7 @@ import Cedarwood.Alloc
 import Cedarwood.Safety
 import Cedarwood.Mutation
 import Cedarwood.Init
+import Cedarwood.Trie
+import Cedarwood.Chains
+import Cedarwood.Erase
 import Cedarwood.Audit

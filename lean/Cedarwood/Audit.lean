@@ -8,6 +8,7 @@ on `sorry` (`sorryAx`) or on a native-code reflection axiom.
 import Lean
 import Cedarwood.Init
 import Cedarwood.Mutation
+import Cedarwood.Erase
 
 open Lean Elab Command
 
@@ -43,3 +44,13 @@ assert_standard_axioms updateBytes_overwrite eraseBytes_result eraseBytes_absent
 
 -- The empty trie.
 assert_standard_axioms empty_allocOK empty_safeInv
+
+-- The trie invariant.
+assert_standard_axioms TrieOK.safeInv empty_trieOK updateBytes_overwrite_trieOK TrieCore.setBase_term
+  TrieCore.walk_bytes TrieCore.contents_nonbytes
+
+-- Sibling chains.
+assert_standard_axioms popSibling_spec
+
+-- Deleting a stored key.
+assert_standard_axioms TrieCore.remove eraseStep_spec eraseLoop_spec eraseBytes_erase

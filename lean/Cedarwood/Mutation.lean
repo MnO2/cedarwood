@@ -224,15 +224,14 @@ theorem allocOK_setBase {s : Cedar} (ha : s.AllocOK) {t : Nat} (ht : ¬ s.IsFree
   · simp only [setBase_size] at hj
     rw [hnode, ite_eq_right (by omega)]; exact ha.inactiveNode j hj
 
-/-- **Overwriting a stored key** (default layout): the new value replaces the old one, no other key
-changes, `len` is unchanged and the allocator invariant is preserved. -/
-theorem updateBytes_overwrite (h : s.SafeInv) (ha : s.AllocOK) {key : List Nat} (hk : ValidKey key)
+/-- The state after overwriting a stored key: only the terminal's value changes. -/
+theorem updateBytes_overwrite_eq (h : s.SafeInv) {key : List Nat} (hk : ValidKey key)
     (hbk : Bytes key) {v₀ v : Int} (hc : s.contents key = some v₀) (hv₀ : ValidValue v₀)
-    (hv : ValidValue v) :
-    ∃ s', s.updateBytes key v = .ok s' ∧
-      (∀ k, s'.contents k = if k = key then some v else s.contents k) ∧
-      s'.entries = s.entries ∧ s'.AllocOK := by
-  obtain ⟨_, n, hw, hck, hval, _⟩ := contents_some hc
+    (hv : ValidValue v) {n : Nat} (hw : s.walk 0 key = some n) :
+    s.updateBytes key v = .ok (s.setBase (s.node n).base.toNat v) := by
+  obtain ⟨_, n', hw', hck, hval, _⟩ := contents_some hc
+  rw [hw] at hw'
+  cases hw'
   have hr := h.reduced
   rw [baseOf_default s hr] at hck hval
   have hbn := h.bases key n hk.2 hbk hw
@@ -254,10 +253,23 @@ theorem updateBytes_overwrite (h : s.SafeInv) (ha : s.AllocOK) {key : List Nat} 
     have h2 : 0 ∉ key := hk.2
     simp only [h1, Bool.false_eq_true, ↓reduceIte, h2]
     rw [ite_eq_left (show MIN_VALUE ≤ v ∧ v ≤ MAX_VALUE from hv)]
-  refine ⟨s.setBase (s.node n).base.toNat v, ?_, ?_, rfl, ?_⟩
-  · unfold updateBytes updateValidated update_
-    rw [hvalid]
-    simp only [hloop, hnew, hr, Bool.false_eq_true, ↓reduceIte, hfol, Int.toNat_natCast]
+  unfold updateBytes updateValidated update_
+  rw [hvalid]
+  simp only [hloop, hnew, hr, Bool.false_eq_true, ↓reduceIte, hfol, Int.toNat_natCast]
+
+/-- **Overwriting a stored key** (default layout): the new value replaces the old one, no other key
+changes, `len` is unchanged and the allocator invariant is preserved. -/
+theorem updateBytes_overwrite (h : s.SafeInv) (ha : s.AllocOK) {key : List Nat} (hk : ValidKey key)
+    (hbk : Bytes key) {v₀ v : Int} (hc : s.contents key = some v₀) (hv₀ : ValidValue v₀)
+    (hv : ValidValue v) :
+    ∃ s', s.updateBytes key v = .ok s' ∧
+      (∀ k, s'.contents k = if k = key then some v else s.contents k) ∧
+      s'.entries = s.entries ∧ s'.AllocOK := by
+  obtain ⟨_, n, hw, hck, hval, _⟩ := contents_some hc
+  have hr := h.reduced
+  rw [baseOf_default s hr] at hck hval
+  have hbn := h.bases key n hk.2 hbk hw
+  refine ⟨s.setBase (s.node n).base.toNat v, updateBytes_overwrite_eq h hk hbk hc hv₀ hv hw, ?_, rfl, ?_⟩
   · have hroot := ha.rootCheck
     have hta : (s.node n).base.toNat < s.array.size := ha.shape.lt_array hbn.2
     have hvne : v ≠ NO_VALUE := by have := hv.1; simp [MIN_VALUE, NO_VALUE] at this ⊢; omega
