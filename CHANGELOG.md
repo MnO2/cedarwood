@@ -2,7 +2,11 @@
 
 All notable changes to cedarwood are documented here. The project follows semantic versioning.
 
-## [Unreleased]
+## [0.6.2] - 2026-11-30
+
+Version 0.6.2 changes no public API and no runtime behaviour. It adds a machine-checked Lean 4
+model of the trie, a differential test that ties the Rust implementation to that model, and
+documentation of the internal invariants.
 
 ### Verification
 
@@ -34,6 +38,11 @@ All notable changes to cedarwood are documented here. The project follows semant
 - The published-Markdown example check takes the library and dependency locations from Cargo's
   JSON report instead of assuming `target/debug/deps`, so it works with the build-directory layout
   introduced in Cargo 1.100. All Rustdoc matrix entries now run to completion.
+
+### Maintenance
+
+- Updated three development-only lock entries flagged by security advisories: `bumpalo` 3.11.1,
+  `rand` 0.8.6 and `crossbeam-epoch` 0.9.20. The runtime dependency `smallvec` is unchanged.
 
 ## [0.6.1] - 2026-09-07
 
@@ -121,6 +130,6 @@ safe persistence, and replaces synthetic performance claims with reproducible me
 6. Enable the default `std` feature when using persistence. Embedded users can disable default
    features and provide an allocator.
 
-[Unreleased]: https://github.com/MnO2/cedarwood/compare/v0.6.1...HEAD
+[0.6.2]: https://github.com/MnO2/cedarwood/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/MnO2/cedarwood/compare/v0.6.0...v0.6.1
 [0.6.0]: https://github.com/MnO2/cedarwood/compare/0.5.0...v0.6.0

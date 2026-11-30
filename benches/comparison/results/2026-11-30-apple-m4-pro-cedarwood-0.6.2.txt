@@ -1,0 +1,43 @@
+cedarwood comparison raw output
+date_utc=2026-11-30
+os=macOS 27.0.1; build 26A434; arch arm64
+cpu=Apple M4 Pro
+rustc=rustc 1.97.0 (2d8144b78 2026-07-07); binary: rustc; commit-hash: 2d8144b7880597b6e6d3dfd63a9a9efae3f533d3; commit-date: 2026-07-07; host: aarch64-apple-darwin; release: 1.97.0; LLVM version: 22.1.6
+cargo=cargo 1.97.0 (c980f4866 2026-06-30)
+profile=release opt-level=3 lto=thin codegen-units=1 debug=false incremental=false
+cedarwood_revision=cef93c8ea3d6918b7c732880bf5f9b47c5a4505a
+cedarwood_worktree=dirty
+cedarwood_version=0.6.2
+cedarwood_layout=default
+cedarwood_manifest_sha256=7360fabf74362b02db3c97684f025f650ee2cecd2389f94ec8f2aee89c8172c2
+cedarwood_source_sha256=912b358b3d0629a9479e195d722a4548edc6e69dd1fac465020229d09ce773dc
+harness_source_sha256=0249832363b32044dd566668023ede2adbcac3fa4a704a89d335743f2eb8c9d4
+shared_support_sha256=c9a5e9c301416fd775af9a815a54b7c42e2d3bc0799cba4eadf735b878dbe92b
+comparison_manifest_sha256=0a8a9352ab975de1cc954a7404b5f7c6b26faed3f40d8c0a70352e7818688a04
+comparison_lock_sha256=0184c97dcd76369df46d262972450f7542ad6ef20b99da1c6a153113a7aaf93f
+dataset=benches/macro-benchmark/dict.txt
+dataset_sha256=139519822fe8ab9e10d9d07e68ea0451045380aedaf54ecc51e2a28c6b42a13f
+unique_keys=349045
+hit_sample=4096
+miss_sample=4096
+scan_bytes=65537
+scan_character_boundaries=21847
+build_statistic=median of 3 fresh constructions
+exact_statistic=median of 7 samples x 1024 rounds
+scan_statistic=median of 5 samples x 32 rounds
+memory_method=net live heap bytes requested from System by the constructed data structure; corpus and benchmark inputs excluded
+cpp_cedar=not measured (shared-schema C++ adapter is not implemented and cedarpp.h is unavailable)
+
+implementation,mutable,build_ms,exact_hit_mops,exact_miss_mops,prefix_scan_mib_s,owned_heap_mib,exact_method,scan_method,verification
+cedarwood 0.6.2,true,28.648,60.326,59.478,259.00,20.157,native exact lookup,common-prefix search at each UTF-8 character boundary,passed
+fst 0.4.7,false,50.494,10.567,10.707,unsupported,5.000,native exact lookup,unsupported,passed
+daachorse 3.0.2,false,162.663,41.937,20.053,346.88,19.729,anchored full-span Aho-Corasick match,native overlapping Aho-Corasick scan,passed
+crawdad 0.4.0,false,1115.987,93.287,109.057,359.61,8.250,native exact lookup,common-prefix search at each UTF-8 character boundary,passed
+yada 0.7.0,false,320.627,66.536,50.951,409.15,5.908,native exact lookup,common-prefix search at each UTF-8 character boundary,passed
+std HashMap,true,7.472,63.921,102.837,unsupported,19.407,native exact lookup,unsupported,passed
+
+verification_exact_hit_checksum=714667590
+verification_exact_misses=4096
+verification_scan_matches=26339
+verification_scan_value_checksum=4389337292
+allocator_word_size=64

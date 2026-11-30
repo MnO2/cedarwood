@@ -183,21 +183,20 @@ regressions. A legacy C++ cedar benchmark is retained in
 
 ### Implementation comparison
 
-These results are comparative, not universal. They are from one run on 2026-11-29 UTC using an
+These results are comparative, not universal. They are from one run on 2026-11-30 UTC using an
 Apple M4 Pro, macOS 27.0.1, and rustc 1.97.0. Lower is better for construction time and owned heap;
-higher is better for throughput. The cedarwood row measures the current worktree, which differs
-from the 0.6.1 release in documentation, verification files, and a behaviour-preserving loop
-rewrite in load validation; the query and mutation code is that of 0.6.1. Historical 0.5, 0.6.0, 0.6.1-release, and earlier pre-release worktree runs remain checked
-in separately and are not mixed into this table.
+higher is better for throughput. The cedarwood row measures the 0.6.2 release source. Historical
+0.5, 0.6.0, 0.6.1, and pre-release worktree runs remain checked in separately and are not mixed
+into this table.
 
 | Implementation | Mutable | Build (ms) | Exact hit (M/s) | Exact miss (M/s) | Prefix scan (MiB/s) | Owned heap (MiB) |
 |---|:---:|---:|---:|---:|---:|---:|
-| cedarwood 0.6.1 | yes | 30.250 | 57.248 | 58.056 | 267.55 | 20.157 |
-| fst 0.4.7 | no | 52.046 | 10.272 | 10.108 | unsupported | 5.000 |
-| daachorse 3.0.2 | no | 155.833 | 42.289 | 19.427 | 338.42 | 19.729 |
-| crawdad 0.4.0 | no | 1151.446 | 90.775 | 106.409 | 335.35 | 8.250 |
-| yada 0.7.0 | no | 309.253 | 63.113 | 47.676 | 379.56 | 5.908 |
-| `std::collections::HashMap` | yes | 7.317 | 61.451 | 102.797 | unsupported | 19.407 |
+| cedarwood 0.6.2 | yes | 28.648 | 60.326 | 59.478 | 259.00 | 20.157 |
+| fst 0.4.7 | no | 50.494 | 10.567 | 10.707 | unsupported | 5.000 |
+| daachorse 3.0.2 | no | 162.663 | 41.937 | 20.053 | 346.88 | 19.729 |
+| crawdad 0.4.0 | no | 1115.987 | 93.287 | 109.057 | 359.61 | 8.250 |
+| yada 0.7.0 | no | 320.627 | 66.536 | 50.951 | 409.15 | 5.908 |
+| `std::collections::HashMap` | yes | 7.472 | 63.921 | 102.837 | unsupported | 19.407 |
 | C++ cedar | yes | not measured | not measured | not measured | not measured | not measured |
 
 The static implementations do not provide cedarwood's incremental update/erase capability.
@@ -207,12 +206,13 @@ operation and are marked unsupported. C++ cedar was not measured because the sha
 is not implemented and `cedarpp.h` was not installed locally.
 
 Every measured number is preserved in the
-[current raw output](benches/comparison/results/2026-11-29-apple-m4-pro-unreleased.txt).
-The historical [0.6.1 release output](benches/comparison/results/2026-09-07-apple-m4-pro-cedarwood-0.6.1.txt),
+[0.6.2 raw output](benches/comparison/results/2026-11-30-apple-m4-pro-cedarwood-0.6.2.txt).
+The historical [0.6.1 raw output](benches/comparison/results/2026-09-07-apple-m4-pro-cedarwood-0.6.1.txt),
 [0.6.0 raw output](benches/comparison/results/2026-07-11-apple-m4-pro-cedarwood-0.6.0.txt),
-[0.5 raw output](benches/comparison/results/2026-07-11-apple-m4-pro.txt), and
-[2026-09-05 pre-release worktree output](benches/comparison/results/2026-09-05-apple-m4-pro-unreleased.txt)
-are retained unchanged.
+[0.5 raw output](benches/comparison/results/2026-07-11-apple-m4-pro.txt), and the pre-release
+worktree outputs from [2026-09-05](benches/comparison/results/2026-09-05-apple-m4-pro-unreleased.txt)
+and [2026-11-29](benches/comparison/results/2026-11-29-apple-m4-pro-unreleased.txt) are retained
+unchanged.
 See the
 [comparison harness documentation](benches/comparison/README.md) for the exact workload, memory
 method, pinned dependencies, and single-command reproduction instructions.

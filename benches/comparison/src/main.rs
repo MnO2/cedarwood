@@ -727,7 +727,7 @@ fn main() {
 mod tests {
     use super::*;
 
-    const CURRENT_RAW: &str = include_str!("../results/2026-11-29-apple-m4-pro-unreleased.txt");
+    const CURRENT_RAW: &str = include_str!("../results/2026-11-30-apple-m4-pro-cedarwood-0.6.2.txt");
 
     #[test]
     fn current_raw_provenance_matches_benchmark_inputs() {
