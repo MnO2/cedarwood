@@ -23,6 +23,7 @@
 * `Reloc`     – `resolve`'s relocation loop, one label at a time
 * `Conflict`  – `follow` when the slot is taken (`resolve`), inserting any new key, the map interface
 * `Predict`   – predictive search: the unchecked indexing of `begin` and `next` stays in bounds
+* `Entries`   – entry iteration reports exactly the stored map
 * `Audit`     – axiom audit of the headline theorems
 -/
 import Cedarwood.Model
@@ -47,4 +48,5 @@ import Cedarwood.Resolve
 import Cedarwood.Reloc
 import Cedarwood.Conflict
 import Cedarwood.Predict
+import Cedarwood.Entries
 import Cedarwood.Audit
