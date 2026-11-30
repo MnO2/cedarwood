@@ -15,6 +15,9 @@
 * `Trie`      – the trie invariant: sibling chains list exactly the children
 * `Chains`    – `pop_sibling` / `push_sibling` on a sibling chain
 * `Erase`     – deleting a stored key
+* `Insert`    – attaching a new node below a branch
+* `AddBlock`  – `add_block`: appending a block of free slots
+* `Update`    – `follow`, `find_place` and inserting a new key
 * `Audit`     – axiom audit of the headline theorems
 -/
 import Cedarwood.Model
@@ -31,4 +34,7 @@ import Cedarwood.Init
 import Cedarwood.Trie
 import Cedarwood.Chains
 import Cedarwood.Erase
+import Cedarwood.Insert
+import Cedarwood.AddBlock
+import Cedarwood.Update
 import Cedarwood.Audit
