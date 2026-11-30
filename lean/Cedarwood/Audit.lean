@@ -8,7 +8,7 @@ on `sorry` (`sorryAx`) or on a native-code reflection axiom.
 import Lean
 import Cedarwood.Init
 import Cedarwood.Mutation
-import Cedarwood.Entries
+import Cedarwood.PredictSearch
 
 open Lean Elab Command
 
@@ -77,3 +77,6 @@ assert_standard_axioms beginLoop_spec begin_spec nextUp_spec next_spec commonPre
 
 -- Entry iteration.
 assert_standard_axioms childLabels_spec valueAtNode_eq entriesLoop_spec entryList_spec
+
+-- Predictive search.
+assert_standard_axioms nextUp_fuel beginLoop_fuel begin_step contState_up predict_sub commonPrefixPredict_spec
