@@ -8,7 +8,7 @@ on `sorry` (`sorryAx`) or on a native-code reflection axiom.
 import Lean
 import Cedarwood.Init
 import Cedarwood.Mutation
-import Cedarwood.Conflict
+import Cedarwood.Predict
 
 open Lean Elab Command
 
@@ -71,3 +71,6 @@ assert_standard_axioms findSlots_trie follow_conflict_edge updateBytes_insert
 
 -- The map interface: insertion and deletion on well-formed states, and every reachable state.
 assert_standard_axioms updateBytes_spec eraseBytes_spec Reachable.invariants
+
+-- Unchecked indexing in predictive search.
+assert_standard_axioms beginLoop_spec begin_spec nextUp_spec next_spec commonPrefixPredict_safe

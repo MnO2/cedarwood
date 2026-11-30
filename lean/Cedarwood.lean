@@ -22,6 +22,7 @@
 * `Resolve`   – relocating a sibling set: `set_child`, the grandchild loop, renaming slots
 * `Reloc`     – `resolve`'s relocation loop, one label at a time
 * `Conflict`  – `follow` when the slot is taken (`resolve`), inserting any new key, the map interface
+* `Predict`   – predictive search: the unchecked indexing of `begin` and `next` stays in bounds
 * `Audit`     – axiom audit of the headline theorems
 -/
 import Cedarwood.Model
@@ -45,4 +46,5 @@ import Cedarwood.FindPlaces
 import Cedarwood.Resolve
 import Cedarwood.Reloc
 import Cedarwood.Conflict
+import Cedarwood.Predict
 import Cedarwood.Audit
