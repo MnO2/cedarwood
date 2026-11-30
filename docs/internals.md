@@ -249,8 +249,10 @@ bounded fuzzing cover both layouts.
 ## What is machine-checked
 
 The invariants in this document are formalized in `lean/`: the per-block free lists and their
-counts (`FreeOK`), the Open/Closed/Full lists with block 0 as the Full sentinel (`ListsOK`), and
-the reachable-base condition that the lookup's unchecked indexing needs (`SafeInv`). Lean proves
-that `pop_e_node`, `push_e_node`, `transfer_block` and `find_place` preserve the allocator
-invariant and that `find` stays in bounds; `docs/verification.md` lists exactly what is proved and
-what is only tested.
+counts (`FreeOK`), the Open/Closed/Full lists with block 0 as the Full sentinel (`ListsOK`), the
+sibling chains listing exactly each node's children (`TrieOK`), and the reachable-base condition
+that the lookup's unchecked indexing needs (`SafeInv`). Lean proves that `pop_e_node`,
+`push_e_node`, `transfer_block`, `find_place`, `find_places` and `add_block` preserve the allocator
+invariant, that inserting a key (including `resolve`) and erasing one preserve both invariants and
+change exactly that key, and that `find` stays in bounds; `docs/verification.md` lists exactly
+what is proved and what is only tested.

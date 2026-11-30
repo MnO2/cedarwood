@@ -68,3 +68,6 @@ assert_standard_axioms setChildren_spec moveGrandchildren_spec allocOK_setCheck 
 
 -- Inserting a new key whose slot is taken: `resolve`.
 assert_standard_axioms findSlots_trie follow_conflict_edge updateBytes_insert
+
+-- The map interface: insertion and deletion on well-formed states, and every reachable state.
+assert_standard_axioms updateBytes_spec eraseBytes_spec Reachable.invariants

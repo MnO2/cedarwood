@@ -145,20 +145,22 @@ for both layouts. Proved there for the default layout, without `sorry` and with 
 every build:
 
 - exact match and common-prefix search return exactly the stored map, on every state;
-- `pop_e_node`, `push_e_node`, `transfer_block` and `find_place` preserve the complete allocator
-  invariant (one cyclic free list per block with exact counts, and the Open/Closed/Full block lists),
-  including the full-root-block case fixed in 0.6.1;
-- every unchecked array access of the key lookup is in bounds on every state satisfying the base
-  invariant that loading validates;
-- overwriting a stored key changes only that key's value, erase reports exactly whether a key was
-  stored, invalid input changes nothing, and a fresh trie satisfies the invariants.
+- `update_bytes` and `erase_bytes` are map insertion and deletion: inserting a new key (including
+  `find_places`, `add_block` and `resolve`'s relocation of a sibling set), overwriting a stored one
+  and deleting one change exactly that key, keep `len` exact, and preserve both the trie invariant
+  (every sibling chain lists exactly its node's children) and the complete allocator invariant (one
+  cyclic free list per block with exact counts, and the Open/Closed/Full block lists, including the
+  full-root-block case fixed in 0.6.1);
+- hence every trie built from `Cedar::new()` by updates and erases is well-formed, and on every
+  such trie each unchecked array access of the key lookup is in bounds;
+- erase reports exactly whether a key was stored, and invalid input changes nothing.
 
 The Rust implementation is tied to the model by a
 [differential test](tests/lean_differential.rs): 215 traces and about 196,000 operations per layout,
 including tries of 65,536 slots. After every mutation the digests of the two complete serialized
-states must agree, and every query must return the same result. Inserting a new key (with conflict
-resolution) and deleting one are covered by this test, the stateful property tests and fuzzing,
-but are not yet proved. See
+states must agree, and every query must return the same result. Predictive search, entry iteration,
+direct sorted construction, loading and the `reduced-trie` layout are covered by this test, the
+stateful property tests and fuzzing, but are not yet proved. See
 [docs/verification.md](docs/verification.md) for the exact statements and their limits.
 
 ```bash

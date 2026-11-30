@@ -760,5 +760,66 @@ theorem updateBytes_insert {s : Cedar} (h : s.TrieOK) (ha : s.AllocOK) {key : Li
     rw [child_of_base h.reduced hfbb.1, ite_eq_left (by rw [hocc.check, hpar])] at hnone
     cases hnone
 
+/-! ## The map interface -/
+
+/-- **`update_bytes` is map insertion** (default layout): on a well-formed state a valid byte key and
+value are stored, replacing any previous value, `len` counts the key once, and both invariants are
+preserved. -/
+theorem updateBytes_spec {s : Cedar} (h : s.TrieOK) (ha : s.AllocOK) {key : List Nat} {v : Int}
+    (hk : ValidKey key) (hb : Bytes key) (hv : ValidValue v) :
+    ∃ s', s.updateBytes key v = .ok s' ∧ s'.TrieOK ∧ s'.AllocOK ∧
+      (∀ k, s'.contents k = if k = key then some v else s.contents k) ∧
+      s'.entries = if s.contents key = none then s.entries + 1 else s.entries := by
+  cases hc : s.contents key with
+  | none =>
+    obtain ⟨s', h1, h2, h3, h4, h5⟩ := updateBytes_insert h ha hk hb hv hc
+    exact ⟨s', h1, h2, h3, h4, by simp [h5]⟩
+  | some v₀ =>
+    obtain ⟨s', h1, h2, h3, h4, h5⟩ := updateBytes_overwrite_trieOK h ha hc hv
+    exact ⟨s', h1, h2, h3, h4, by simp [h5]⟩
+
+/-- **`erase_bytes` is map deletion** (default layout): on a well-formed state the key is removed,
+the result says whether it was stored, `len` counts it, and both invariants are preserved. -/
+theorem eraseBytes_spec {s : Cedar} (h : s.TrieOK) (ha : s.AllocOK) (key : List Nat) :
+    (s.eraseBytes key).1.TrieOK ∧ (s.eraseBytes key).1.AllocOK ∧
+      (s.eraseBytes key).2 = (s.contents key).isSome ∧
+      (∀ k, (s.eraseBytes key).1.contents k = if k = key then none else s.contents k) ∧
+      (s.eraseBytes key).1.entries = if (s.contents key).isSome then s.entries - 1 else s.entries := by
+  cases hc : s.contents key with
+  | none =>
+    rw [eraseBytes_absent h.reduced hc]
+    refine ⟨h, ha, rfl, fun k => ?_, rfl⟩
+    by_cases hk : k = key
+    · rw [hk, hc]; simp
+    · simp [hk]
+  | some v =>
+    obtain ⟨h1, h2, h3, h4, h5⟩ := eraseBytes_erase h ha hc
+    exact ⟨h2, h3, h1, h5, by simp [h4]⟩
+
+/-- The states reachable from `Cedar::new()` (default layout) through `update_bytes` with byte keys
+and `erase_bytes`. -/
+inductive Reachable : Cedar → Prop
+  | empty {ordered : Bool} {maxTrial : Int} : 0 < maxTrial → Reachable (empty false ordered maxTrial)
+  | update {s s' : Cedar} {key : List Nat} {v : Int} : Bytes key → Reachable s →
+      s.updateBytes key v = .ok s' → Reachable s'
+  | erase {s : Cedar} (key : List Nat) : Reachable s → Reachable (s.eraseBytes key).1
+
+/-- **Every state the mutation API can produce is well-formed**: it satisfies the trie and allocator
+invariants, hence `SafeInv`, the hypothesis of `find_safe`. -/
+theorem Reachable.invariants {s : Cedar} (h : s.Reachable) : s.TrieOK ∧ s.AllocOK ∧ s.SafeInv := by
+  have : s.TrieOK ∧ s.AllocOK := by
+    induction h with
+    | empty hm => exact ⟨empty_trieOK, empty_allocOK hm⟩
+    | @update s s' key v hb _ hu ih =>
+      by_cases hval : ValidKey key ∧ ValidValue v
+      · obtain ⟨s'', h1, h2, h3, _⟩ := updateBytes_spec ih.1 ih.2 hval.1 hb hval.2
+        rw [h1] at hu; cases hu; exact ⟨h2, h3⟩
+      · obtain ⟨e, he⟩ := updateBytes_invalid (s := s) hval
+        rw [he] at hu; cases hu
+    | erase key _ ih =>
+      obtain ⟨h1, h2, _⟩ := eraseBytes_spec ih.1 ih.2 key
+      exact ⟨h1, h2⟩
+  exact ⟨this.1, this.2, this.1.safeInv this.2⟩
+
 end Cedar
 end Cedarwood

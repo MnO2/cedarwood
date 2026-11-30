@@ -17,11 +17,11 @@
 * `Erase`     – deleting a stored key
 * `Insert`    – attaching a new node below a branch
 * `AddBlock`  – `add_block`: appending a block of free slots
-* `Update`    – `follow`, `find_place` and inserting a new key
+* `Update`    – `find_place`, `follow` along a free slot, inserting a key without relocation
 * `FindPlaces` – `find_places`: the scan of the Open list for a sibling set
 * `Resolve`   – relocating a sibling set: `set_child`, the grandchild loop, renaming slots
 * `Reloc`     – `resolve`'s relocation loop, one label at a time
-* `Conflict`  – `follow` when the slot is taken: `resolve`, and inserting any new key
+* `Conflict`  – `follow` when the slot is taken (`resolve`), inserting any new key, the map interface
 * `Audit`     – axiom audit of the headline theorems
 -/
 import Cedarwood.Model
