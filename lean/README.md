@@ -11,7 +11,7 @@ lake build                         # checks every proof, runs the axiom audit, b
 .lake/build/bin/cedar-model trace.txt
 ```
 
-A clean build takes about ten seconds once the toolchain is installed.
+A clean build takes about twenty seconds once the toolchain is installed.
 
 | File | Contents |
 | --- | --- |
@@ -26,6 +26,19 @@ A clean build takes about ten seconds once the toolchain is installed.
 | `Cedarwood/Safety.lean` | `find_safe`: every `get_unchecked` in `find` is in bounds under `SafeInv`. |
 | `Cedarwood/Mutation.lean` | `updateBytes_overwrite`, `eraseBytes_result`, `eraseBytes_absent`, `updateBytes_invalid`. |
 | `Cedarwood/Init.lean` | `empty_allocOK`, `empty_safeInv`: `Cedar::new()` satisfies both invariants. |
+| `Cedarwood/Trie.lean` | The trie invariant `TrieOK` (every sibling chain lists exactly its node's children, with `TrieCore` allowing one node without base); it implies `SafeInv`, holds for `Cedar::new()` and survives overwrites. |
+| `Cedarwood/Chains.lean` | `popSibling_spec`, `pushSibling_spec`: removing a label from and inserting one into a sibling chain. |
+| `Cedarwood/Erase.lean` | Deleting a stored key: `TrieCore.remove`, `eraseLoop_spec`, `eraseBytes_erase`. |
+| `Cedarwood/Insert.lean` | `TrieCore.add`: attaching a new childless node below a branch adds exactly one edge. |
+| `Cedarwood/AddBlock.lean` | `add_block`: `addBlock_spec`; growing the array keeps the trie (`TrieCore.addBlock`). |
+| `Cedarwood/Update.lean` | `find_place` (`findPlace_trie`), `follow` along a free slot or below the node created just before, the loop of `update_`, insertion without relocation. |
+| `Cedarwood/FindPlaces.lean` | `find_places`: `findPlacesLoop_spec`, `findPlaces_trie`. |
+| `Cedarwood/Resolve.lean` | `resolve`'s building blocks: `setChildren_spec`, `moveGrandchildren_spec`, renaming slots (`TrieCore.iso`). |
+| `Cedarwood/Reloc.lean` | `resolve`'s relocation loop: the invariant `Inv`, `relocStep_new`, `relocStep_moved`, `relocLoop_spec`. |
+| `Cedarwood/Conflict.lean` | `follow` when the slot is taken (`relocate_edge`, `follow_conflict_edge`), `updateBytes_insert`, and the map interface: `updateBytes_spec`, `eraseBytes_spec`, `Reachable.invariants`. |
+| `Cedarwood/Predict.lean` | `commonPrefixPredict_safe`: every unchecked read of `begin` and `next` is in bounds and every loop stops within its fuel (`BeginSafe`, `NextSafe`, `PredictLoopSafe`). |
+| `Cedarwood/Entries.lean` | `entryList_spec`: entry iteration reports exactly the stored map, each key once. |
+| `Cedarwood/PredictSearch.lean` | `commonPrefixPredict_spec`: predictive search reports exactly the stored extensions of the query, each once (`predict_sub`). |
 | `Cedarwood/Audit.lean` | Build-time check that every headline theorem uses only `propext`, `Classical.choice` and `Quot.sound`. |
 | `Main.lean` | `cedar-model`: replays an operation trace through the model and prints results and state digests. |
 

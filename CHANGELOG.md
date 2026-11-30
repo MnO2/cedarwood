@@ -8,11 +8,14 @@ All notable changes to cedarwood are documented here. The project follows semant
 
 - Added a Lean 4 model of the trie (`lean/`), one definition per function of `src/lib.rs` for both
   layouts, with machine-checked proofs (core Lean, no `sorry`, axiom audit in every build):
-  exact-match and common-prefix search compute the stored map on every state; `pop_e_node`,
-  `push_e_node`, `transfer_block` and `find_place` preserve the complete allocator invariant,
-  including the full-root-block case fixed in 0.6.1; the unchecked indexing of key lookups is in
-  bounds; overwriting a stored key, erasing an absent key and rejecting invalid input behave as
-  specified; and a fresh trie satisfies the invariants. See `docs/verification.md`.
+  exact-match and common-prefix search compute the stored map on every state; `update_bytes` and
+  `erase_bytes` are map insertion and deletion that preserve the complete allocator invariant and
+  the trie invariant (every sibling chain lists exactly its node's children), including
+  `find_places`, `add_block`, `resolve`'s relocation of a sibling set and the full-root-block case
+  fixed in 0.6.1; every trie built from `new()` by these mutations is well-formed; on every
+  well-formed trie entry iteration and predictive search report exactly the stored map, and the
+  unchecked indexing of key lookups and of predictive search is in bounds; invalid input is
+  rejected without change. See `docs/verification.md`.
 - Added a differential test (`tests/lean_differential.rs`) that replays 215 traces (about 196,000
   operations per layout, tries up to 65,536 slots) through the Rust trie and the Lean model and
   requires byte-identical serialized states after every operation. CI runs it in both layouts, and

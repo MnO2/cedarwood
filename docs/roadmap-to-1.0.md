@@ -14,8 +14,9 @@ large speculative redesign.
   major versions and layouts without exposing unvalidated data to query code.
 - **Safety:** retain two-layout state-machine, Miri, and fuzz coverage for every change touching
   node indexing, relocation, erase, deserialization, or allocator lists. Complete a focused unsafe
-  code audit before 1.0. The lookup's unchecked indexing is already proved in bounds in Lean
-  (`find_safe`); the predictive-search traversal (`begin`/`next`) is not yet.
+  code audit before 1.0. The unchecked indexing of the lookup (`find_safe`) and of the
+  predictive-search traversal (`commonPrefixPredict_safe`) is proved in bounds in Lean on every trie
+  the mutation API can build.
 - **Verification:** keep the Lean model in `lean/` in lockstep with `src/lib.rs` and the
   differential test green in both layouts. See [verification.md](verification.md) for the proof
   status.
@@ -31,12 +32,10 @@ large speculative redesign.
 
 ## Deferred investigations
 
-- Extend the Lean proofs from the allocator and the non-restructuring mutations to insertion of a
-  new key (`follow`, `find_places`, `add_block`, `resolve`) and the deletion cascade, by adding the
-  sibling-chain invariant (each `NInfo` chain lists exactly a node's children). The same invariant
-  gives the correctness of predictive search and entry iteration and the bounds of their unchecked
-  indexing. Proving the persistence validator sound against these invariants would extend all of
-  it to loaded tries.
+- Extend the Lean proofs, which now cover the mutations, entry iteration and predictive search
+  through the sibling-chain invariant `TrieOK`, to `from_sorted` and the persistence validator:
+  proving them sound against `TrieOK`/`AllocOK` would extend all of it to sorted construction and
+  loaded tries. The `reduced-trie` layout is modelled but not yet covered by the theorems.
 - Add the C++ cedar implementation to the shared comparison schema once a pinned `cedarpp.h` and a
   correctness-checked adapter are available.
 - Evaluate memory-mapped or borrowed persistence only with a representation that preserves the

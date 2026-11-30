@@ -10,11 +10,14 @@ are connected. The short version:
   *complete* state, and identical results for every query. This runs for the default and the
   `reduced-trie` layout.
 * **Machine-checked proofs** about the model (default layout) cover the query semantics on every
-  state, the complete allocator invariant for the allocator primitives, the bounds behind the
-  `unsafe` indexing of lookups, the non-restructuring mutations, and the empty trie.
-* The remaining correctness claims — that inserting a new key (including conflict resolution) and
-  deleting a stored key implement map insertion and deletion — are **tested, not proved**. Section
-  5 lists every such gap.
+  state, the complete allocator invariant, the trie invariant (every sibling chain lists exactly its
+  node's children), and the mutations: `update_bytes` and `erase_bytes` are map insertion and
+  deletion that preserve both invariants — including `find_places`, `add_block` and `resolve`'s
+  relocation of a sibling set — so every state the mutation API can produce from `Cedar::new()` is
+  well-formed. On every well-formed state, entry iteration and predictive search report exactly
+  the stored map, and the `unsafe` indexing of lookups and of predictive search is in bounds.
+* Direct sorted construction, loading and the `reduced-trie` layout are **tested, not proved**.
+  Section 5 lists every such gap.
 
 This is the approach known as verification-guided development, used for example by AWS Cedar: a
 proved model plus differential testing of the production implementation against it.
@@ -41,8 +44,8 @@ optional, in both layouts.
 
 Requirements: a Rust toolchain and [elan](https://github.com/leanprover/elan), which fetches the
 Lean version pinned in `lean/lean-toolchain`. The Lean project uses core Lean only — no Mathlib,
-no network dependencies — and builds from scratch in about ten seconds. The differential test takes
-about thirty seconds per layout in release mode.
+no network dependencies — and builds from scratch in about twenty seconds. The differential test
+takes about thirty seconds per layout in release mode.
 
 ## 2. The model
 
@@ -70,13 +73,16 @@ These conventions are sound for the following reasons.
   overflows. The model's unbounded `Int` arithmetic therefore agrees with Rust's, and the
   differential test confirms it on every step.
 * **Indexing.** Rust would panic (checked indexing) or have undefined behaviour (`get_unchecked`)
-  where the model reads a default value. `find_safe` (section 3.4) proves that this cannot happen
-  in the unchecked lookups on states satisfying the lookup invariant, and the differential test
-  observes no divergence elsewhere.
+  where the model reads a default value. `find_safe` (section 3.4) and `commonPrefixPredict_safe`
+  (section 3.8) prove that this cannot happen in the unchecked lookups and in predictive search on
+  well-formed states, which include every state reachable through the mutation API
+  (`Reachable.invariants`, section 3.7), and the differential test observes no divergence
+  elsewhere.
 * **Fuel.** Each loop over a sibling chain gets fuel 257 (a chain has at most 256 labels), each walk
   along parent links gets `size + 1`, each walk over the block lists gets `blocks.size + 1`. On a
-  well-formed state the fuel is never exhausted; a model that ran out of fuel would produce a
-  different state and fail the differential test.
+  well-formed state the fuel is never exhausted. For the mutations and the iterators this is part
+  of what is proved: the theorems are about the fuel-bounded definitions, and the predicates of
+  section 3.8 require every loop of predictive search to stop within its fuel.
 
 ### The abstract view
 
@@ -114,9 +120,25 @@ from the root by a byte key without `0x00` has a base in `0 .. size`, and the ar
 expected shape. `validate_trie_graph` checks this for every reachable branch ("base is outside
 active nodes").
 
+`TrieOK s` (`lean/Cedarwood/Trie.lean`) is the trie invariant:
+
+* every occupied slot is reachable from the root by `walk`; its `check` names the root or an
+  occupied non-terminal node, and the slot is that node's base XOR a byte label;
+* terminals (label 0) have no children and hold a value in `0..=MAX_VALUE`;
+* every other occupied node has a base in `256 .. size` and at least one child;
+* free slots and slots beyond `size` have empty node info;
+* each node's `NInfo` chain — the first label in `child`, then the `sibling` links of its children
+  — lists exactly the labels of its children, each once. The root's chain starts at its own
+  `sibling`: the root acts as its own terminal.
+
+`TrieCore s (some d)` is the same invariant with one exception, the node `d` that `follow` has just
+created and that has no base and no children yet; `TrieOK s` is `TrieCore s none`. The trie
+invariant implies the lookup invariant (`TrieOK.safeInv`).
+
 ## 3. What is proved
 
-All theorems are about the default layout (`reduced = false`).
+All theorems are about the default layout (`reduced = false`). Sections 3.1–3.6 hold on their
+stated hypotheses; section 3.7 is the functional correctness of the mutation API.
 
 ### 3.1 Queries, on every state
 
@@ -185,9 +207,91 @@ theorem find_safe (h : s.SafeInv) (hk : 0 ∉ key) (hb : Bytes key) : s.FindSafe
 
 ### 3.6 The empty trie
 
-`empty_allocOK` and `empty_safeInv`: `Cedar::new()` (any `ordered`, any positive `max_trial`)
-satisfies both invariants — block 0's free list is the cycle `1 → 2 → … → 255 → 1` and all three
-block lists are empty.
+`empty_allocOK`, `empty_safeInv` and `empty_trieOK`: `Cedar::new()` (any `ordered`, any positive
+`max_trial`) satisfies the invariants — block 0's free list is the cycle `1 → 2 → … → 255 → 1`,
+all three block lists are empty, and the root has no children.
+
+### 3.7 Insertion, deletion and the map interface
+
+The headline statements: on every well-formed state, `update_bytes` and `erase_bytes` are map
+insertion and deletion, and they preserve both invariants. Hence every state the mutation API can
+produce from `Cedar::new()` is well-formed.
+
+```lean
+theorem updateBytes_spec (h : s.TrieOK) (ha : s.AllocOK) (hk : ValidKey key) (hb : Bytes key)
+    (hv : ValidValue v) :
+    ∃ s', s.updateBytes key v = .ok s' ∧ s'.TrieOK ∧ s'.AllocOK ∧
+      (∀ k, s'.contents k = if k = key then some v else s.contents k) ∧
+      s'.entries = if s.contents key = none then s.entries + 1 else s.entries
+
+theorem eraseBytes_spec (h : s.TrieOK) (ha : s.AllocOK) (key : List Nat) :
+    (s.eraseBytes key).1.TrieOK ∧ (s.eraseBytes key).1.AllocOK ∧
+      (s.eraseBytes key).2 = (s.contents key).isSome ∧
+      (∀ k, (s.eraseBytes key).1.contents k = if k = key then none else s.contents k) ∧
+      (s.eraseBytes key).1.entries = if (s.contents key).isSome then s.entries - 1 else s.entries
+
+/-- `Reachable`: built from `Cedar::new()` by `update_bytes` (byte keys) and `erase_bytes`. -/
+theorem Reachable.invariants (h : s.Reachable) : s.TrieOK ∧ s.AllocOK ∧ s.SafeInv
+```
+
+They rest on the following steps, each proved against the model function of the same name.
+
+| Theorem | Statement |
+| --- | --- |
+| `popSibling_spec`, `pushSibling_spec` | `pop_sibling` removes one label from a chain and `push_sibling` inserts one; no other link in the chain, and no other chain, changes. |
+| `TrieCore.remove`, `eraseLoop_spec` | `erase__`'s walk up the parent links frees the terminal and every ancestor that is left without children, and removes the last freed node's label from its parent's chain. |
+| `eraseBytes_erase` | **Deleting a stored key**: both invariants hold afterwards, `contents` loses exactly that key and `len` drops by one. |
+| `TrieCore.add` | Attaching a free slot as a new childless child of a node, and linking it into the node's chain, re-establishes the invariant (with the new node as the exception unless it is a terminal) and adds exactly one edge. |
+| `addBlock_spec`, `findPlace_trie` | `add_block` appends a block of 256 free slots at the end of the array and keeps `AllocOK`; `find_place` (also when it has to grow the array) returns a free slot outside block 0 and changes nothing the trie can see. |
+| `findPlaces_trie` | `find_places` returns a base at which every requested slot is free, keeps both invariants (moving a block to Closed when its trials run out, growing the array when the scan fails) and changes nothing the trie can see. |
+| `follow_free`, `follow_pending` | `follow` along a missing edge whose slot is free, and below the node created just before (which gets its base from `find_place`). |
+| `setChildren_spec`, `moveGrandchildren_spec` | `set_child` lists a sibling set (with the new label when asked, and `0` only first), and the grandchild loop re-parents exactly one chain. |
+| `relocStep_new`, `relocStep_moved`, `relocLoop_spec` | `resolve`'s relocation loop, one label at a time: after each label, the moved children live at their new slots, their children point to them, the old slots are free (or the conflicting one is the new child), and node info is transported (`Inv`). |
+| `TrieCore.iso`, `relocate_edge` | A state whose occupied slots are the images of a trie's under an injective renaming that preserves parents, bases, terminal values and node info is a trie with the same walks and contents. The state after the loop is such a renaming of the trie before the move, extended by exactly the new edge. |
+| `follow_conflict_edge` | `follow` when the slot is taken by a child of another node: `resolve` moves either sibling set (as `consult` decides) and the new child is attached. |
+| `updateBytes_insert` | **Inserting a new key**: both invariants hold afterwards, `contents` gains exactly that key and `len` grows by one — whether or not any slot was taken. |
+
+The relocation is the subtle part. The proof never reasons about the moved trie directly: the loop
+invariant `Inv` relates every intermediate state to the state before the move through the partial
+renaming `rσ` (each moved child's old slot `base' ^ l` to its new slot `base ^ l`), and
+`relocate_edge` builds a proof-only intermediate trie — the final state with the new child's slot
+freed and the node info of every renamed slot copied back — so that `TrieCore.iso` and
+`TrieCore.add` apply in sequence.
+
+### 3.8 Iteration and predictive search
+
+On every well-formed state:
+
+```lean
+/-- `entries()` reports exactly the stored map, each key once. -/
+theorem entryList_spec (h : s.TrieOK) (ha : s.AllocOK) :
+    (∀ k v, (k, v) ∈ s.entryList ↔ s.contents k = some v) ∧ (s.entryList.map Prod.fst).Nodup
+
+/-- `common_prefix_predict(key)` reports, for exactly the stored keys `key ++ R` (each once), the
+value and the length of `R`. -/
+theorem commonPrefixPredict_spec (h : s.TrieOK) (ha : s.AllocOK) (hb : Bytes key) :
+    ∃ L : List (List Nat × Int), (L.map Prod.fst).Nodup ∧
+      (∀ R v, (R, v) ∈ L ↔ s.contents (key ++ R) = some v) ∧
+      s.commonPrefixPredict key = L.map fun e => (e.2, e.1.length)
+
+/-- Every unchecked read of `begin`, and of every `next` call the predictive iterator makes, is in
+bounds; `p -= 1` does not underflow; every loop stops within its fuel. -/
+theorem commonPrefixPredict_safe (h : s.TrieOK) (ha : s.AllocOK) (hk : 0 ∉ key) (hb : Bytes key) :
+    s.FindSafe key 0 ∧ ∀ root, s.walk 0 key = some root →
+      s.BeginSafe root ∧ ∀ fuel, s.PredictLoopSafe root fuel (s.begin root 0)
+```
+
+`BeginSafe`, `NextSafe` and `PredictLoopSafe` mirror the `get_unchecked` calls of `Cedar::begin`
+and `Cedar::next` the way `FindSafe` mirrors those of `Cedar::find`: they are the formal content of
+the `SAFETY:` comments on those functions.
+
+| Theorem | Statement |
+| --- | --- |
+| `childLabels_spec`, `valueAtNode_eq` | `child_labels` lists exactly the nonzero child labels of a branch, each once; `value_at_node` reads the value that `contents` reads. |
+| `entriesLoop_spec` | The loop of `entries`: the keys of the stack's elements are pairwise incomparable and their parent lengths do not increase towards the bottom, so popping an element never changes the others' keys; the number of nodes still to visit drops by one per iteration, so the fuel `size + 1` is never exhausted. |
+| `beginLoop_spec`, `begin_spec` | `begin`'s descent along first children: every read is in bounds, and the loop stops within its fuel at a branch holding a value. |
+| `nextUp_spec`, `next_spec` | `next`'s climb along parent links: every read is in bounds, `p` stays positive while climbing, and the climb stops within its fuel; `next` returns the end or another value below the query's node. |
+| `predict_sub` | Iterating `next` from `begin v` reports exactly the values below `v`, and the call after the last of them is the climb out of `v` — by induction on the height of `v`, one sibling-chain step at a time. `nextUp_fuel` and `beginLoop_fuel` show the model's fuel bounds never decide a result. |
 
 ## 4. Axioms
 
@@ -200,27 +304,19 @@ is no `sorry`, `axiom`, `native_decide` or `bv_decide` anywhere in the developme
 
 * **That the Rust code implements the model.** There is no mechanical translation from Rust to
   Lean. The link is the differential test of section 6: strong evidence, not proof.
-* **Insertion of a new key and the deletion cascade.** The theorems do not show that inserting a
-  new key — `follow`, `push_sibling`, `find_places`, `add_block` and `resolve`'s relocation of a
-  sibling set — or deleting a stored key — `erase__`'s walk up the parent links with
-  `pop_sibling` — transforms `contents` into the updated map and preserves the invariants. Their
-  allocator steps are covered by `popENode_spec` and `pushENode_spec`; the trie-level argument
-  needs an additional invariant on the `NInfo` sibling chains (each chain lists exactly the node's
-  children) and is future work. These operations are covered by the differential test, the
-  stateful property tests and the fuzz target.
-* **`find_places` and `add_block`.** Their contracts (the returned base makes every requested slot
-  free; growing the array keeps `AllocOK`) are tested, not proved. `findPlace_spec` does not cover
-  the case where `find_place` has to grow the array.
-* **Predictive search and entry iteration.** `common_prefix_predict` (`begin`/`next`) and `entries`
-  traverse the sibling chains, so their correctness and the bounds of the unchecked indexing in
-  `begin`/`next` depend on the same chain invariant. They are tested, not proved.
-* **That `SafeInv` is preserved by mutations.** It holds for the empty trie, is preserved by
-  overwrites, and is checked when a trie is loaded; preservation by insertion and deletion is
-  tested.
+* **The order of iteration results.** Section 3.8 proves which results entry iteration and
+  predictive search report, and that each is reported once. Their order (the order of the sibling
+  chains) is not part of the theorems; that Rust reports them in the model's order is checked by
+  the differential test.
+* **Loaded tries.** `load_from_reader` validates the allocator and the trie graph
+  (`validate_loaded_state`), but it is not proved that a state the validator accepts satisfies
+  `AllocOK` and `TrieOK`. The theorems apply to loaded tries only through that (tested)
+  validation.
 * **The `reduced-trie` layout.** It is modelled and differentially tested exactly like the default
   layout, but the theorems assume `reduced = false`.
 * **Direct sorted construction, persistence validation and the binary decoder.** Modelled
-  (`fromSorted`, `serialize`) and tested; no theorems.
+  (`fromSorted`, `serialize`) and tested; no theorems. In particular `Reachable` starts from
+  `Cedar::new()`, not from `from_sorted`.
 * **Performance.** Nothing about time or space is proved.
 
 ## 6. Differential testing
